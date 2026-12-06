@@ -56,26 +56,27 @@ export function LeadCard({
         stuck ? "bg-[var(--state-wait-bg)]" : "bg-card"
       } ${lead.exit ? "opacity-70" : ""} ${isOverlay ? "shadow-[var(--shadow-lift)]" : ""}`}
     >
-      <b className="truncate text-label font-semibold">{child}</b>
-      <span className="flex min-w-0 items-center gap-[var(--space-1)] text-caption text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">
-          {parts.map((p, i) => (
-            <Fragment key={i}>
-              {i ? " · " : null}
-              {p}
-            </Fragment>
-          ))}
-        </span>
+      {/* line 1: the child and the state chip; line 2 keeps the full width for grade · campus · parent */}
+      <span className="flex min-w-0 items-center gap-[var(--space-1)]">
+        <b className="min-w-0 flex-1 truncate text-label font-semibold">{child}</b>
         {lead.exit === "lost" ? <StatusChip tone="quiet">Lost</StatusChip> : null}
         {lead.exit === "dormant" ? <StatusChip tone="quiet">Dormant</StatusChip> : null}
         {lead.admitted_at ? <StatusChip tone="ok">Admitted</StatusChip> : null}
         {stuck ? (
           <StatusChip tone="wait">Stuck {days} d</StatusChip>
         ) : open && days != null ? (
-          <span className="shrink-0 tabular-nums">
+          <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
             {days} d<span className="sr-only"> in stage</span>
           </span>
         ) : null}
+      </span>
+      <span className="truncate text-caption text-muted-foreground">
+        {parts.map((p, i) => (
+          <Fragment key={i}>
+            {i ? " · " : null}
+            {p}
+          </Fragment>
+        ))}
       </span>
     </button>
   );
