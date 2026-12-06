@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// S-today (#69, ADR 0043, UI): the screen renders what /api/admissions/today answers — one quiet summary line, today's
-// visits on a line, the Do next list (verb, family, why, chip; top five, the rest on demand), the calls done folded away,
-// a calm line when nothing waits — and says so when it couldn't load.
+// S-today (#69, ADR 0043, ADR 0045, UI): the screen renders what /api/admissions/today answers — the counts on the title
+// line, today's visits on a strip, the Do next list as four cards side by side (reply, calls, emails, stuck; each its first
+// four, the rest on demand), the calls done folded away, a calm line when nothing waits — and says so when it couldn't load.
 import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -42,6 +42,8 @@ const TODAY: Today = {
     row("A"),
     row("B"),
     row("C"),
+    row("D"),
+    row("E", { late: true, chip: "Overdue 1 d" }),
   ],
 };
 
@@ -65,28 +67,35 @@ async function render(res: Partial<Response>) {
 const rows = () => [...container.querySelectorAll("button[data-kind]")];
 
 describe("TodayScreen", () => {
-  it("shows one quiet summary line, today's visits on a line, and the top five to do with verb, why and chip", async () => {
+  it("puts the counts on the title line, today's visits on a strip, and the Do next list in four cards by what it takes", async () => {
     await render({ ok: true, json: async () => TODAY });
-    expect(container.querySelector("[data-summary]")?.textContent).toBe("6 to do · 1 visit today · 1 done");
+    expect(container.querySelector("[data-purpose]")?.textContent).toContain("8 to do · 1 visit today · 1 done");
     expect(container.querySelector("[aria-label='Visits today']")?.textContent).toContain("Aarav (Nursery)");
-    expect(container.querySelector("[data-block='AttentionStrip']")).toBeNull();
-    const shown = rows().map((r) => r.textContent);
-    expect(shown).toHaveLength(5);
-    expect(shown[0]).toContain("Reply");
-    expect(shown[0]).toContain("Kavya (Grade 1)");
-    expect(shown[0]).toContain("Parent wrote 2 h ago, no reply");
-    expect(shown[1]).toContain("Email");
-    expect(shown[1]).toContain("Overdue 2 d");
-    expect(rows()[1].querySelector("[data-state]")?.getAttribute("data-state")).toBe("late");
-    expect(shown[2]).toContain("Nudge");
-    expect(shown[2]).toContain("14 d over");
+    const groups = [...container.querySelectorAll("[data-group]")];
+    expect(groups.map((g) => g.getAttribute("data-group"))).toEqual(["Reply", "Call", "Email", "Nudge"]);
+    expect(groups.map((g) => g.querySelector("[data-count]")?.textContent)).toEqual(["1", "5", "1", "1"]);
+    const reply = groups[0].textContent!;
+    expect(reply).toContain("Kavya (Grade 1)");
+    expect(reply).toContain("Parent wrote 2 h ago, no reply");
+    const email = groups[2];
+    expect(email.textContent).toContain("Overdue 2 d");
+    expect(email.querySelector("[data-state]")?.getAttribute("data-state")).toBe("late");
+    expect(groups[3].textContent).toContain("14 d over");
+    // a card shows its first four, most urgent first
+    expect(groups[1].querySelectorAll("button[data-kind]")).toHaveLength(4);
   });
 
-  it("expands the rest in place with Show all", async () => {
+  it("an empty card says so in its own words", async () => {
+    await render({ ok: true, json: async () => ({ ...TODAY, next: TODAY.next.filter((r) => r.verb !== "Email") }) });
+    expect(container.querySelector("[data-group='Email']")?.textContent).toContain("Nothing to send.");
+  });
+
+  it("expands the rest of a card in place with Show all", async () => {
     await render({ ok: true, json: async () => TODAY });
-    const more = [...container.querySelectorAll("button")].find((b) => b.textContent === "Show all (6)")!;
+    const calls = container.querySelector("[data-group='Call']")!;
+    const more = [...calls.querySelectorAll("button")].find((b) => b.textContent === "Show all (5)")!;
     await act(async () => more.click());
-    expect(rows()).toHaveLength(6);
+    expect(calls.querySelectorAll("button[data-kind]")).toHaveLength(5);
   });
 
   it("folds the calls done today away until opened", async () => {
@@ -104,7 +113,7 @@ describe("TodayScreen", () => {
 
   it("opens the lead panel for the row chosen", async () => {
     await render({ ok: true, json: async () => TODAY });
-    await act(async () => (rows()[1] as HTMLButtonElement).click());
+    await act(async () => (rows().find((r) => r.textContent?.includes("Ira")) as HTMLButtonElement).click());
     expect(container.querySelector("aside")?.getAttribute("data-open-lead")).toBe("Ira");
   });
 

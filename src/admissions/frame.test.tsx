@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // #18 · The Cornerstone frame: the current page is lit, the fold survives reload, a phone gets a drawer from the Menu button,
-// the mark links to Today, icons are a closed set, and Settings › Appearance is gone.
+// the mark links to Today, icons are a closed set, and Settings › Appearance is gone. From 701 px the menu hides behind a strip
+// and slides out on hover or keyboard focus (ADR 0045).
 import { readFileSync } from "node:fs";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -19,7 +20,7 @@ vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({ profile: { full_name: "Meera S." }, accountRole: role, signOut: vi.fn() }),
 }));
 
-import { FOLD_KEY, MENU, Sidebar } from "@/components/layout/sidebar";
+import { MENU, Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { ICONS, type IconName } from "./components/icons";
 import { SETTINGS_SECTIONS, resolveSection } from "@/components/settings/settings-sections";
@@ -70,12 +71,20 @@ describe("the sidebar", () => {
     expect(link("Notifications").textContent).toContain("9+");
   });
 
-  it("starts folded to icons until someone unfolds it", async () => {
+  it("hides behind a slim strip and slides out on hover or keyboard focus, never pushing the page", async () => {
     await render(<Sidebar />);
-    expect(container.querySelector("[data-folded]")).not.toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Unfold the sidebar"]')!.click());
-    expect(localStorage.getItem(FOLD_KEY)).toBe("0");
-    expect(container.querySelector("[data-folded]")).toBeNull();
+    const strip = container.querySelector("[data-menu-strip]")!;
+    const menu = container.querySelector("[data-menu]")!;
+    expect(strip.className).toContain("wide:w-[var(--space-3)]");
+    expect(strip.className).toContain("group");
+    // over the page, not beside it: the menu is positioned, so it takes no room from the page
+    expect(menu.className).toContain("wide:absolute");
+    expect(menu.className).toContain("wide:-translate-x-full");
+    expect(menu.className).toContain("wide:group-hover:translate-x-0");
+    expect(menu.className).toContain("wide:group-focus-within:translate-x-0");
+    // no fold button any more, and every door's word is visible text, not screen-reader only
+    expect(container.querySelector('button[aria-label*="the sidebar"]')).toBeNull();
+    expect(link("Inbox").querySelector(".wide\\:sr-only")).toBeNull();
   });
 
   it("shows the Set up group to owners and admins only", async () => {
@@ -88,22 +97,6 @@ describe("the sidebar", () => {
       expect(link("Account settings")).toBeUndefined();
       expect(link("Pipeline")).toBeDefined();
     }
-  });
-
-  it("folds to icons, and the fold survives a reload", async () => {
-    localStorage.setItem(FOLD_KEY, "0");
-    await render(<Sidebar />);
-    const fold = container.querySelector<HTMLButtonElement>('button[aria-label="Fold the sidebar"]')!;
-    await act(async () => fold.click());
-    expect(localStorage.getItem(FOLD_KEY)).toBe("1");
-
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await render(<Sidebar />);
-    expect(container.querySelector("[data-folded]")).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Unfold the sidebar"]')?.getAttribute("aria-expanded")).toBe("false");
-    // folded, the word stays for a screen reader
-    expect(link("Inbox").querySelector(".wide\\:sr-only")?.textContent).toBe("Inbox");
   });
 
   it("lists the S-frame doors and none of the hidden screens", () => {

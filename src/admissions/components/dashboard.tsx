@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "./link";
 import { LeadPanel } from "./lead-panel";
 import { PageHead } from "./page-head";
-import { StatusChip } from "./parts";
+import { StatusChip, StatusNote } from "./parts";
 import { Bars, CARD, Columns, Funnel, Section, Skeleton, Tiles } from "./charts";
 import { buildDashboard, dashboardWindow, type Dashboard, type DashInput } from "@/admissions/lib/dashboard";
 import { familyOf } from "@/admissions/lib/today";
@@ -118,7 +118,7 @@ export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
 
 function Family({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="min-h-[var(--tap)] text-start font-semibold text-[var(--link)] underline-offset-2 hover:underline">
+    <button type="button" onClick={onOpen} className="justify-self-start text-start text-label font-semibold text-[var(--link)] underline-offset-2 hover:underline">
       {name}
     </button>
   );
@@ -139,11 +139,9 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
           {d.attention.length > 0 && (
             <ul className={`${CARD} m-0 grid list-none gap-[var(--space-0)] p-[var(--space-2)]`}>
               {d.attention.slice(0, SHOWN).map((a) => (
-                <li key={a.key} className="grid gap-[var(--space-0)] border-b border-[var(--line)] pb-[var(--space-1)] last:border-b-0">
+                <li key={a.key} className="grid min-w-0 border-b border-[var(--line)] py-[var(--space-0)] last:border-b-0">
                   <Family name={a.family} onOpen={() => onOpen(a.leadId)} />
-                  <span>
-                    <StatusChip tone={a.tone}>{a.words}</StatusChip>
-                  </span>
+                  <StatusNote tone={a.tone}>{a.words}</StatusNote>
                 </li>
               ))}
               {more > 0 && (

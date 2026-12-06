@@ -28,6 +28,17 @@ export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode
   );
 }
 
+/** A state as a wrapping line of text (icon and words in the tone's colour), for a narrow box where a chip would not fit. */
+export function StatusNote({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const { cls, icon: Icon } = TONE[tone];
+  return (
+    <span data-block="StatusNote" data-state={tone} className={`flex items-start gap-1 text-caption font-semibold ${cls.split(" ")[0]}`}>
+      <Icon aria-hidden className="mt-0.5 size-3 shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
 /** Kind colours (GLOSSARY, ADR 0014): a lead is `child`, a visit or campus `period`, a call `note`. */
 export type Kind = "child" | "period" | "note";
 const KIND: Record<Kind, string> = {
