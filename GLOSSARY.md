@@ -90,6 +90,11 @@ A visit the family booked and didn't come to.
 Lakshmi ma'am's day on one screen: who to call, who is visiting, who is stuck or untouched.
 _Avoid_: dashboard, task list
 
+**Do next**:
+The Today list's one ranked list of families to act on, each with one verb: Reply (the parent wrote last, no answer
+yet), Call or Email (a call task, or an untouched new lead), Nudge (stuck). Each family once, most urgent first (ADR 0043).
+_Avoid_: inbox, queue
+
 **Call task**:
 A call someone must make for a lead, created by a follow-up rule or a parent's reply; holds the call log once made.
 _Avoid_: reminder, to-do
