@@ -348,7 +348,7 @@ export function LeadPanel({
 }) {
   return (
     <Sheet open={!!leadId} onOpenChange={onOpenChange}>
-      <SheetContent side="right" data-block="DetailPanel" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-2xl">
+      <SheetContent side="right" data-block="DetailPanel" className="w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-2xl">
         {/* keyed: a new lead starts fresh, with no stale data or open forms */}
         {leadId ? <LeadPage key={leadId} leadId={leadId} onOpenChange={onOpenChange} onChanged={onChanged} /> : null}
       </SheetContent>
