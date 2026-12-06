@@ -66,6 +66,25 @@ describe("lead_conversations RLS", () => {
       for (const update of updates) expect((await errorOf(t, update))?.code).toBe("42501");
     }));
 
+  it("refuses an agent stamping the review or writing a follow-up themselves (migration 129, ADR 0044)", () =>
+    tx(async (t) => {
+      const a = await account(t);
+      const { leadId } = await lead(t, a);
+      const id = await conversation(t, a.accountId, leadId);
+      const agent = await member(t, a.accountId, "agent");
+      await actAs(t, agent);
+      const writes: ((s: Tx) => Promise<unknown>)[] = [
+        (s) => s`update lead_conversations set actions_reviewed_at = now(), actions_reviewed_by = ${agent} where id = ${id}`,
+        (s) => s`update lead_conversations set follow_up = '{"date":"2026-12-24","time":"","kind":"phone"}' where id = ${id}`,
+        (s) => s`insert into lead_conversations (account_id, lead_id, kind, typed_note, created_by, actions_reviewed_at)
+                 values (${a.accountId}, ${leadId}, 'call', 'x', ${agent}, now())`,
+      ];
+      for (const write of writes) expect((await errorOf(t, write))?.code).toBe("42501");
+      await actAsSuperuser(t);
+      const [r] = await t`select actions_reviewed_at, follow_up from lead_conversations where id = ${id}`;
+      expect(r).toEqual({ actions_reviewed_at: null, follow_up: null });
+    }));
+
   it("refuses an agent setting job columns when logging, or logging as someone else", () =>
     tx(async (t) => {
       const a = await account(t);

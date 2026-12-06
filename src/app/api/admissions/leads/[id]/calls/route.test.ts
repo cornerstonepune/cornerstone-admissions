@@ -20,8 +20,8 @@ describe("logging a call", () => {
   it("closes the lead's open call tasks with the outcome and adds no second row", async () => {
     const tables = {
       lead_activity: [
-        { id: "t1", lead_id: LEAD, kind: "call_task", done_at: null, notes: "Asked for a call back on WhatsApp." },
-        { id: "t2", lead_id: "other-lead", kind: "call_task", done_at: null },
+        { id: "t1", lead_id: LEAD, kind: "call_task", due_at: "2026-11-01T04:30:00Z", done_at: null, notes: "Asked for a call back on WhatsApp." },
+        { id: "t2", lead_id: "other-lead", kind: "call_task", due_at: "2026-11-01T04:30:00Z", done_at: null },
         { id: "t3", lead_id: LEAD, kind: "call_task", done_at: "2026-11-01T00:00:00Z", outcome: "Talked" },
       ],
     };
@@ -31,6 +31,35 @@ describe("logging a call", () => {
     expect(tables.lead_activity[0]).toMatchObject({ outcome: "Talked", assigned_to: "u-1", notes: "Visit on Saturday" });
     expect(tables.lead_activity[0].done_at).toBeTruthy();
     expect(tables.lead_activity[1].done_at).toBeNull(); // another lead's task is untouched
+  });
+
+  it("leaves a task due after today open (ADR 0044): a call now doesn't do it", async () => {
+    const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const tables = {
+      lead_activity: [{ id: "t1", lead_id: LEAD, kind: "call_task", due_at: later, done_at: null, notes: "Send the fee sheet" }] as Record<string, unknown>[],
+    };
+    requireRole.mockResolvedValueOnce({ supabase: createFakeDb(tables), accountId: "acct-1", userId: "u-1" });
+    expect((await log({ outcome: "No answer" })).status).toBe(201);
+    expect(tables.lead_activity[0].done_at).toBeNull();
+    expect(tables.lead_activity[1]).toMatchObject({ lead_id: LEAD, outcome: "No answer" });
+  });
+
+  it("ticks one task off as Done by task_id, and only that one", async () => {
+    const T1 = "22222222-2222-4222-8222-222222222222";
+    const tables = {
+      lead_activity: [
+        { id: T1, lead_id: LEAD, kind: "call_task", due_at: "2026-11-01T04:30:00Z", done_at: null },
+        { id: "t2", lead_id: LEAD, kind: "call_task", due_at: "2026-11-01T04:30:00Z", done_at: null },
+      ] as Record<string, unknown>[],
+    };
+    requireRole.mockResolvedValueOnce({ supabase: createFakeDb(tables), accountId: "acct-1", userId: "u-1" });
+    expect((await log({ task_id: T1 })).status).toBe(200);
+    expect(tables.lead_activity[0]).toMatchObject({ outcome: "Done", assigned_to: "u-1" });
+    expect(tables.lead_activity[1].done_at).toBeNull();
+    requireRole.mockResolvedValueOnce({ supabase: createFakeDb(tables), accountId: "acct-1", userId: "u-1" });
+    expect((await log({ task_id: T1 })).status).toBe(404); // already done
+    requireRole.mockResolvedValueOnce({ supabase: createFakeDb(tables), accountId: "acct-1", userId: "u-1" });
+    expect((await log({ task_id: "t2" })).status).toBe(400);
   });
 
   it("with no open task, logs the call as a new done task", async () => {

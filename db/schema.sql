@@ -3698,6 +3698,9 @@ CREATE TABLE public.lead_conversations (
     suggested_stage text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    follow_up jsonb,
+    actions_reviewed_at timestamp with time zone,
+    actions_reviewed_by uuid,
     CONSTRAINT lead_conversations_audio_in_folder CHECK (((audio_path IS NULL) OR ((audio_path ~~ ((((account_id)::text || '/'::text) || (lead_id)::text) || '/%'::text)) AND (audio_path !~~ '%..%'::text)))),
     CONSTRAINT lead_conversations_duration_s_check CHECK ((duration_s >= 0)),
     CONSTRAINT lead_conversations_interest_check CHECK ((interest = ANY (ARRAY['hot'::text, 'warm'::text, 'cold'::text]))),
@@ -6048,6 +6051,14 @@ ALTER TABLE ONLY public.lead_activity
 
 ALTER TABLE ONLY public.lead_conversations
     ADD CONSTRAINT lead_conversations_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: lead_conversations lead_conversations_actions_reviewed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.lead_conversations
+    ADD CONSTRAINT lead_conversations_actions_reviewed_by_fkey FOREIGN KEY (actions_reviewed_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
