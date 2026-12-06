@@ -14,7 +14,6 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 - Hosted DB: 129 applied after the deploy (0 conversations there, so the backfill touched nothing); column grants match
   local on all 27 columns; 128 (already applied) and 129 now recorded in schema_migrations. Local: 129 not recorded.
 - Vercel production has ANTHROPIC_API_KEY and SARVAM_API_KEY set (names checked, values not). /login 200, approve route 401.
-- Local DB has a test conversation on Kabir Deshmukh (72c525fa…) from the check; harmless.
 - Nimish on the live release (his laptop, 1280 × 598): menu should hide and show on hover; Dashboard tiles uneven and
   cut off; Today too dry; always a scroll. Fixed on this branch (ADR 0045), checked locally at 1280 × 598: no page scrolls
   sideways or past the window. NOT live: production waits for Nimish's go after he sees the screenshots.
