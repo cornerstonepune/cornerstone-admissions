@@ -3,7 +3,7 @@
 // the stand-out row carries a StatusChip with words, never colour alone.
 import type { ReactNode } from "react";
 
-import { StatusChip, type Tone } from "./parts";
+import { StatusChip, StatusNote, type Tone } from "./parts";
 
 export const CARD = "rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--panel)]";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -23,18 +23,19 @@ export function Section({ title, meta, take, children }: { title: string; meta: 
   );
 }
 
-/** StatTile: the number, what it counts, and its yardstick (amber or red when it needs a look). */
+/** StatTile: the number, what it counts, and its yardstick (amber or red when it needs a look). Every tile in a row is the
+ * same size and its words wrap inside it: nothing is cut off or pushes the page sideways. */
 export function Tiles({ stats }: { stats: readonly { label: string; value: ReactNode; yard: string; tone?: Tone }[] }) {
   return (
     <ul className="m-0 grid list-none grid-cols-2 gap-[var(--space-2)] p-0 md:grid-cols-3 xl:grid-cols-6">
       {stats.map((s) => (
-        <li key={s.label} className={`${CARD} grid content-start gap-[var(--space-0)] p-[var(--space-2)]`}>
-          <span className="text-title-page font-semibold tabular-nums">{s.value}</span>
-          <span className="text-label font-semibold">{s.label}</span>
+        <li key={s.label} className={`${CARD} grid min-w-0 content-start gap-[var(--space-0)] px-[var(--space-2)] py-[var(--space-1)]`}>
+          <span className="flex min-w-0 items-baseline gap-[var(--space-1)]">
+            <span className="text-title-section font-semibold tabular-nums">{s.value}</span>
+            <span className="min-w-0 text-caption font-semibold">{s.label}</span>
+          </span>
           {s.tone && s.tone !== "ok" ? (
-            <span>
-              <StatusChip tone={s.tone}>{s.yard}</StatusChip>
-            </span>
+            <StatusNote tone={s.tone}>{s.yard}</StatusNote>
           ) : (
             <span className="text-caption text-[var(--ink-muted)]">{s.yard}</span>
           )}

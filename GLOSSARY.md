@@ -92,7 +92,8 @@ _Avoid_: dashboard, task list
 
 **Do next**:
 The Today list's one ranked list of families to act on, each with one verb: Reply (the parent wrote last, no answer
-yet), Call or Email (a call task, or an untouched new lead), Nudge (stuck). Each family once, most urgent first (ADR 0043).
+yet), Call or Email (a call task, or an untouched new lead), Nudge (stuck). Each family once, most urgent first (ADR 0043). Shown on Today
+as four cards by verb: Reply to parents, Calls, Emails to send, Stuck (ADR 0045).
 _Avoid_: inbox, queue
 
 **Call task**:
