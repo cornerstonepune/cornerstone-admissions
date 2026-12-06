@@ -7,12 +7,16 @@ import {
   MAX_ATTEMPTS,
   nextStep,
   NOT_SET_UP,
+  processConversation,
   retryPatch,
   sweepAudio,
   type ConversationRow,
   type Io,
 } from "./conversations";
 import type { Extraction } from "./conversation-extract";
+
+const admin = vi.hoisted(() => ({ from: null as unknown as (table: string) => unknown }));
+vi.mock("@/lib/automations/admin-client", () => ({ supabaseAdmin: () => admin }));
 
 const row = (over: Partial<ConversationRow> = {}): ConversationRow => ({
   id: "c1",
@@ -37,6 +41,7 @@ const sections: Extraction = {
   action_points: [],
   interest: "warm",
   suggested_stage: null,
+  follow_up: null,
 };
 
 function io(over: Partial<Io> = {}): Io {
@@ -219,5 +224,36 @@ describe("sweepAudio", () => {
     const f = fakeDb([]);
     expect(await sweepAudio(f.db)).toBe(0);
     expect(f.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("processConversation (ADR 0044)", () => {
+  it("saves the sections as proposals and creates no call task, even for the school's action points", async () => {
+    const touched: string[] = [];
+    const saved: Record<string, unknown>[] = [];
+    const claimed = row({ audio_path: null, typed_note: "Will send the fee sheet", status: "pending" });
+    // A query chain that answers the claim with the row and records every table and update.
+    const chain = (): unknown =>
+      new Proxy(
+        {},
+        {
+          get: (_t, key) =>
+            key === "then"
+              ? (resolve: (v: unknown) => unknown) => resolve({ data: [claimed], error: null })
+              : (arg: unknown) => {
+                  if (key === "update") saved.push(arg as Record<string, unknown>);
+                  return chain();
+                },
+        },
+      );
+    admin.from = (table: string) => (touched.push(table), chain());
+    const extract = vi.fn(async () => ({
+      ...sections,
+      action_points: [{ text: "Send the fee sheet", owner: "school" as const, due: null }],
+      follow_up: { date: "2026-12-24", time: "", kind: "phone" as const },
+    }));
+    await processConversation("c1", io({ extract }));
+    expect(touched).not.toContain("lead_activity");
+    expect(saved.at(-1)).toMatchObject({ status: "done", follow_up: { date: "2026-12-24" }, claimed_at: null });
   });
 });

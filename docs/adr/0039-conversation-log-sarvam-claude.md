@@ -1,6 +1,6 @@
 # 0039 — Conversation log: Sarvam transcribes, Claude breaks it into sections
 
-**Date:** 2026-11-26 · **Status:** accepted (Nimish approved the goal and chose Sarvam)
+**Date:** 2026-11-26 · **Status:** accepted (Nimish approved the goal and chose Sarvam); action points as call tasks superseded by ADR 0044 (approval)
 
 ## Context
 Staff talk to families by phone, on campus visits and in meetings, from enquiry until the child is admitted or the lead

@@ -4,12 +4,15 @@ import { isUuid } from "@/lib/api/v1/pagination";
 import { statusOf } from "@/admissions/lib/pipeline";
 import { AUDIO_BUCKET, AUDIO_EXT } from "@/admissions/lib/audio";
 import { OPEN_STATUSES, processConversation } from "@/admissions/lib/conversations";
+import { parseMeeting } from "@/admissions/lib/meetings";
+import { bookStaffMeeting } from "@/admissions/lib/book-meeting";
 
 /**
  * GET  /api/admissions/leads/[id]/conversations — the lead's conversation log, newest first, each with a 10-minute
  *      signed audio URL. Any still being processed are checked again after the response ("check now").
- * POST /api/admissions/leads/[id]/conversations — { kind, happened_at, typed_note?, audio_path?, duration_s? } logs one
- *      (audio already uploaded via ./upload) and starts processing after the response. RLS: agent+ writes.
+ * POST /api/admissions/leads/[id]/conversations — { kind, happened_at, typed_note?, audio_path?, duration_s?, meeting? }
+ *      logs one (audio already uploaded via ./upload) and starts processing after the response. RLS: agent+ writes.
+ *      meeting { starts_at, kind, campus_id?, url? } books a meeting set by hand first (ADR 0040, 0044).
  */
 export const maxDuration = 300;
 
@@ -26,7 +29,7 @@ export async function GET(_request: Request, context: Ctx) {
       .from("lead_conversations")
       .select(
         "id, kind, happened_at, created_by, audio_path, audio_deleted_at, duration_s, typed_note, status, error, " +
-          "transcript_en, summary, concerns, questions, action_points, interest, suggested_stage, created_at",
+          "transcript_en, summary, concerns, questions, action_points, interest, suggested_stage, follow_up, actions_reviewed_at, created_at",
       )
       .eq("lead_id", id)
       .order("happened_at", { ascending: false });
@@ -82,6 +85,13 @@ export async function POST(request: Request, context: Ctx) {
     }
     if (!audioPath && !note) return NextResponse.json({ error: "Add a recording or type a note" }, { status: 422 });
     const duration = Number(body?.duration_s);
+    // A meeting set by hand (ADR 0044) is booked first, like the calls route: a refused booking logs nothing.
+    const meeting = body?.meeting ? parseMeeting(body.meeting) : null;
+    if (meeting && "error" in meeting) return NextResponse.json({ error: meeting.error }, { status: 422 });
+    if (meeting) {
+      const bookErr = await bookStaffMeeting(supabase, id, meeting);
+      if (bookErr) return NextResponse.json({ error: bookErr.message }, { status: statusOf(bookErr.code) });
+    }
 
     const { data, error } = await supabase
       .from("lead_conversations")

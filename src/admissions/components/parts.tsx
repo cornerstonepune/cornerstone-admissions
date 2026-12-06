@@ -118,7 +118,15 @@ export function Stepper({
   );
 }
 
-export type Entry = { key: string; kind: Kind; icon: LucideIcon; title: string; line?: string; when: string };
+export type Entry = {
+  key: string;
+  kind: Kind;
+  icon: LucideIcon;
+  title: string;
+  line?: string;
+  when: string;
+  body?: ReactNode; // more under the words (a conversation's sections)
+};
 
 /** What happened, newest first: a kind tile, the words, and when. */
 export function Timeline({ entries }: { entries: readonly Entry[] }) {
@@ -130,6 +138,7 @@ export function Timeline({ entries }: { entries: readonly Entry[] }) {
           <div className="min-w-0">
             <b>{e.title}</b>
             {e.line ? <p className="m-0 mt-0.5 text-muted-foreground">{e.line}</p> : null}
+            {e.body ? <div className="mt-2 grid gap-2">{e.body}</div> : null}
           </div>
           <span className="text-caption text-muted-foreground">{e.when}</span>
         </li>

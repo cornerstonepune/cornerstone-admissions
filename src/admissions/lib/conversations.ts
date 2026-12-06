@@ -157,39 +157,10 @@ export async function processConversation(id: string, io: Io = defaultIo()): Pro
   try {
     changes = await advance(row, io);
   } finally {
+    // The sections stay on the row as proposals: nothing becomes a task, meeting or stage move until a person approves
+    // it (ADR 0044, the actions route).
     await db.from("lead_conversations").update({ ...changes, claimed_at: null }).eq("id", id);
   }
-  if (changes.status === "done") {
-    const error = await addCallTasks(row, changes.action_points ?? []);
-    // The sections are saved; say on the row that its call tasks weren't made (no personal data in the log line).
-    if (error) {
-      console.error("conversation call tasks failed", id, error.code);
-      await db.from("lead_conversations").update({ error: `Call tasks not added: ${error.message}` }).eq("id", id);
-    }
-  }
-}
-
-/** The school's action points become call tasks on the lead, so they reach the Today list. */
-async function addCallTasks(
-  row: ConversationRow,
-  points: Extraction["action_points"],
-): Promise<{ code?: string; message: string } | null> {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
-  const tasks = points
-    .filter((p) => p.owner === "school")
-    .slice(0, 5)
-    .map((p) => ({
-      account_id: row.account_id,
-      lead_id: row.lead_id,
-      kind: "call_task",
-      due_at: p.due ? `${p.due}T10:00:00+05:30` : tomorrow,
-      notes: `From the ${row.kind}: ${p.text}`,
-      created_by: row.created_by,
-      assigned_to: row.created_by,
-    }));
-  if (!tasks.length) return null;
-  const { error } = await supabaseAdmin().from("lead_activity").insert(tasks);
-  return error;
 }
 
 /** Deletes audio past 12 months and audio no conversation points to (from the bucket itself, so a deleted lead or a
