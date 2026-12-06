@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let pathname = "/inbox";
+let role = "admin";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 vi.mock("next/link", () => ({
   default: ({ href, prefetch, ...rest }: { href: string; prefetch?: boolean } & Record<string, unknown>) => (
@@ -15,7 +16,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/hooks/use-unread-notifications", () => ({ useUnreadNotifications: () => 12 }));
 vi.mock("@/hooks/use-auth", () => ({
-  useAuth: () => ({ profile: { full_name: "Meera S." }, accountRole: "admin", signOut: vi.fn() }),
+  useAuth: () => ({ profile: { full_name: "Meera S." }, accountRole: role, signOut: vi.fn() }),
 }));
 
 import { FOLD_KEY, MENU, Sidebar } from "@/components/layout/sidebar";
@@ -29,6 +30,7 @@ let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   pathname = "/inbox";
+  role = "admin";
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -68,7 +70,28 @@ describe("the sidebar", () => {
     expect(link("Notifications").textContent).toContain("9+");
   });
 
+  it("starts folded to icons until someone unfolds it", async () => {
+    await render(<Sidebar />);
+    expect(container.querySelector("[data-folded]")).not.toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Unfold the sidebar"]')!.click());
+    expect(localStorage.getItem(FOLD_KEY)).toBe("0");
+    expect(container.querySelector("[data-folded]")).toBeNull();
+  });
+
+  it("shows the Set up group to owners and admins only", async () => {
+    await render(<Sidebar />);
+    expect(link("Admissions settings")).toBeDefined();
+    for (const r of ["agent", "viewer"]) {
+      role = r;
+      await render(<Sidebar key={r} />);
+      expect(container.textContent).not.toContain("Set up");
+      expect(link("Account settings")).toBeUndefined();
+      expect(link("Pipeline")).toBeDefined();
+    }
+  });
+
   it("folds to icons, and the fold survives a reload", async () => {
+    localStorage.setItem(FOLD_KEY, "0");
     await render(<Sidebar />);
     const fold = container.querySelector<HTMLButtonElement>('button[aria-label="Fold the sidebar"]')!;
     await act(async () => fold.click());
