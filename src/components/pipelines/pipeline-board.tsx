@@ -103,7 +103,7 @@ export function PipelineBoard({
           (six fit on a 1440px laptop) and overflow only past that, and
           the board takes the rest of the page's height and never grows
           past it, so the sideways scrollbar sits in view. */}
-      <div className="pipeline-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 lg:min-h-64 lg:flex-1 lg:snap-none lg:overflow-y-hidden">
+      <div className="pipeline-scroll flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 lg:min-h-64 lg:flex-1 lg:snap-none lg:overflow-y-hidden">
         {sortedStages.map((stage, i) => (
           <StageColumn
             key={stage.id}
@@ -204,7 +204,7 @@ function StageColumn({
     // so a drag over the header doesn't highlight the whole column.
     <div className="flex w-5/6 max-w-xs shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border bg-card/60 lg:w-auto lg:min-w-40 lg:max-w-none lg:flex-1 lg:basis-0 lg:snap-none">
       <div className="h-1 flex-none" style={{ background: colour }} />
-      <div className="flex flex-none items-center justify-between gap-2 px-3 pt-2">
+      <div className="flex flex-none items-center justify-between gap-2 px-2 pt-1.5">
         <h3 className="flex min-w-0 items-center gap-1.5 text-label font-semibold text-foreground">
           <span aria-hidden className="size-2 flex-none rounded-full" style={{ background: colour }} />
           <span className="truncate">{stage.name}</span>
@@ -216,7 +216,7 @@ function StageColumn({
 
       <div
         ref={setNodeRef}
-        className={`m-3 flex flex-1 flex-col gap-2 rounded-lg transition-all lg:min-h-0 lg:overflow-x-hidden lg:overflow-y-auto ${
+        className={`m-2 flex flex-1 flex-col gap-1 rounded-lg transition-all lg:min-h-0 lg:overflow-x-hidden lg:overflow-y-auto ${
           isOver
             ? "bg-primary/5 outline outline-2 outline-dashed outline-primary outline-offset-2"
             : ""

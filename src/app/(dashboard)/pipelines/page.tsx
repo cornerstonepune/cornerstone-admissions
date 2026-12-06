@@ -7,6 +7,7 @@ import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { PipelineStats } from "@/admissions/components/pipeline-stats";
+import { PipelineFilters } from "@/admissions/components/pipeline-filters";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import {
@@ -32,7 +33,16 @@ import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
 import { useTranslations } from "next-intl";
 import { PageHead } from "@/admissions/components/page-head";
-import { LEAD_SUMMARY_SELECT, pipelineStats, stuckAfterByStage, type AlertSetting } from "@/admissions/lib/pipeline";
+import {
+  filterBoard,
+  filterOptions,
+  LEAD_SUMMARY_SELECT,
+  NO_FILTER,
+  pipelineStats,
+  stuckAfterByStage,
+  type AlertSetting,
+  type BoardFilter,
+} from "@/admissions/lib/pipeline";
 import { LeadPanel } from "@/admissions/components/lead-panel";
 
 // Pipeline creation is admin-class (settings-tier write under
@@ -82,6 +92,7 @@ export default function PipelinesPage() {
   const [alerts, setAlerts] = useState<AlertSetting[]>([]);
   const [showClosed, setShowClosed] = useState(false);
   const [visits, setVisits] = useState({ booked: 0, nextWeek: 0 });
+  const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
 
   // Guard against double-seeding (React StrictMode double-effect in dev).
   const seedAttempted = useRef(false);
@@ -215,10 +226,12 @@ export default function PipelinesPage() {
     [deals, stuckAfter],
   );
   const hasLeads = deals.some((d) => d.lead);
-  const boardDeals = useMemo(
+  const visibleDeals = useMemo(
     () => (showClosed ? deals : deals.filter((d) => !d.lead?.exit)),
     [deals, showClosed],
   );
+  const options = useMemo(() => filterOptions(deals), [deals]);
+  const boardDeals = useMemo(() => filterBoard(visibleDeals, filter, stuckAfter), [visibleDeals, filter, stuckAfter]);
 
   // Load stages + deals whenever selected pipeline changes.
   // Clearing on no-selection is a legitimate sync with URL/prop
@@ -370,7 +383,7 @@ export default function PipelinesPage() {
 
   return (
     // On lg+ the page is exactly the main area's height and the board takes what is left (ADR 0038).
-    <div className="flex flex-col gap-4 lg:h-full">
+    <div className="flex flex-col gap-3 lg:h-full">
       <PageHead eyebrow="Daily work" title="Pipeline" purpose="Move each lead from enquiry to admitted, one stage at a time." />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -473,7 +486,21 @@ export default function PipelinesPage() {
         </div>
       ) : (
         <>
-          <PipelineStats stats={stats} visits={visits} />
+          <PipelineStats
+            stats={stats}
+            visits={visits}
+            stuckOnly={filter.stuckOnly}
+            onToggleStuck={() => setFilter((f) => ({ ...f, stuckOnly: !f.stuckOnly }))}
+          />
+          {hasLeads && (
+            <PipelineFilters
+              filter={filter}
+              onChange={setFilter}
+              options={options}
+              shown={boardDeals.length}
+              total={visibleDeals.length}
+            />
+          )}
           <PipelineBoard
             stuckAfter={stuckAfter}
             stages={stages}
