@@ -5,11 +5,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { useAuth } from "@/hooks/use-auth";
+import { canEditSettings } from "@/lib/auth/roles";
 import { Icon, type IconName } from "@/admissions/components/icons";
 
 // The Cornerstone sidebar (S-frame, ADR 0014 §3): three groups of doors on the dark menu ground. The current page is lit with
 // the action-soft fill and aria-current="page". From 701 px it sits beside the page and folds to its icons (the fold is kept in
-// localStorage); at 700 px or less it is a drawer, a modal opened by the bar's Menu button. Hidden in v1: Broadcasts, AI Agents.
+// localStorage, folded until someone unfolds it); at 700 px or less it is a drawer, a modal opened by the bar's Menu button.
+// Hidden in v1: Broadcasts, AI Agents. The Set up group shows only to owners and admins: agents have nothing to change there.
 type Door = { href: string; label: string; icon: IconName; counted?: boolean };
 
 export const MENU: readonly { group: string; doors: readonly Door[] }[] = [
@@ -46,9 +49,9 @@ export const FOLD_KEY = "cs.sidebar.folded";
 
 function readFold(): boolean {
   try {
-    return localStorage.getItem(FOLD_KEY) === "1";
+    return localStorage.getItem(FOLD_KEY) !== "0";
   } catch {
-    return false; // storage refused (private window): start unfolded
+    return true; // storage refused (private window): start folded
   }
 }
 
@@ -61,6 +64,8 @@ interface SidebarProps {
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const unread = useUnreadNotifications();
+  const { accountRole } = useAuth();
+  const groups = MENU.filter((g) => g.group !== "Set up" || (accountRole && canEditSettings(accountRole)));
   // The shell only draws the frame on the client (after auth resolves), so reading storage here never mismatches a server render.
   const [folded, setFolded] = useState(readFold);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -127,7 +132,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           Close menu
         </button>
         <nav aria-label="Sections" className="grid flex-1 content-start gap-[var(--space-0)] px-[var(--space-2)] py-[var(--space-3)]">
-          {MENU.map(({ group, doors }) => (
+          {groups.map(({ group, doors }) => (
             <div key={group} className="grid gap-[var(--space-0)]">
               <h2
                 className={cn(
