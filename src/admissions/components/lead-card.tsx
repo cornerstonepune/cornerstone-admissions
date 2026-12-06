@@ -1,10 +1,11 @@
 "use client";
 
+import { Fragment } from "react";
 import { isStuck, type LeadSummary } from "@/admissions/lib/pipeline";
-import { campusTone, StatusChip, Tag } from "./parts";
+import { campusTone, StatusChip } from "./parts";
 
-/** S-lead's lead card on the Admissions board: child and grade, parent, campus, the state chip and days in stage, on an
- * edge in its stage's colour. A stuck lead is tinted amber. */
+/** S-lead's lead card on the Admissions board, two dense lines: the child, then grade · campus · parent with the state
+ * chip or days in stage, on an edge in its stage's colour. A stuck lead is tinted amber. */
 export function LeadCard({
   lead,
   parent,
@@ -24,6 +25,19 @@ export function LeadCard({
   const open = !lead.exit && !lead.admitted_at;
   const stuck = open && isStuck(days, stuckAfter);
 
+  const child = lead.child_name ?? "Child not given yet";
+  const facts = [lead.grade, lead.campus?.label, parent].filter(Boolean).join(" · ");
+  // grade · campus (in its colour, so campuses differ at a glance) · parent
+  const parts = [
+    lead.grade,
+    lead.campus ? (
+      <span className="font-semibold" style={{ color: campusTone(lead.campus.sort_order).color }}>
+        {lead.campus.label}
+      </span>
+    ) : null,
+    parent,
+  ].filter(Boolean);
+
   return (
     <button
       type="button"
@@ -31,29 +45,42 @@ export function LeadCard({
       data-press
       data-closed={lead.exit ? "" : undefined}
       data-stuck={stuck ? "" : undefined}
+      title={facts ? `${child} · ${facts}` : child}
       style={stageColour ? { borderLeftColor: stageColour } : undefined}
       onClick={(e) => {
         if (isOverlay) return;
         e.stopPropagation();
         onOpen();
       }}
-      className={`grid w-full min-w-0 gap-1.5 rounded-[var(--radius-card)] border border-l-4 border-border p-3 text-left text-label transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:outline-2 focus-visible:outline-ring ${
+      className={`grid w-full min-w-0 rounded-[var(--radius-control)] border border-l-4 border-border px-[var(--space-2)] py-[var(--space-0)] text-left transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:outline-2 focus-visible:outline-ring ${
         stuck ? "bg-[var(--state-wait-bg)]" : "bg-card"
       } ${lead.exit ? "opacity-70" : ""} ${isOverlay ? "shadow-[var(--shadow-lift)]" : ""}`}
     >
-      <b className="break-words text-body">{lead.child_name ?? "Child not given yet"}</b>
-      {parent ? <span className="break-words text-caption text-muted-foreground">{parent}</span> : null}
-      <span className="flex flex-wrap items-center gap-1.5">
-        {lead.grade ? <Tag>{lead.grade}</Tag> : null}
-        {lead.campus ? <Tag tone={campusTone(lead.campus.sort_order)}>{lead.campus.label}</Tag> : null}
+      {/* line 1: the child and the state chip; line 2 keeps the full width for grade · campus · parent */}
+      <span className="flex min-w-0 items-center gap-[var(--space-1)]">
+        <b className="min-w-0 flex-1 truncate text-label font-semibold">{child}</b>
         {lead.exit === "lost" ? <StatusChip tone="quiet">Lost</StatusChip> : null}
         {lead.exit === "dormant" ? <StatusChip tone="quiet">Dormant</StatusChip> : null}
         {lead.admitted_at ? <StatusChip tone="ok">Admitted</StatusChip> : null}
         {stuck ? (
-          <StatusChip tone="wait">Stuck {days} d</StatusChip>
+          // the amber card already says stuck: the chip only carries the days, the word stays for a screen reader
+          <StatusChip tone="wait">
+            <span className="sr-only">Stuck </span>
+            {days} d
+          </StatusChip>
         ) : open && days != null ? (
-          <span className="text-caption text-muted-foreground">{days} d in stage</span>
+          <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
+            {days} d<span className="sr-only"> in stage</span>
+          </span>
         ) : null}
+      </span>
+      <span className="truncate text-caption text-muted-foreground">
+        {parts.map((p, i) => (
+          <Fragment key={i}>
+            {i ? " · " : null}
+            {p}
+          </Fragment>
+        ))}
       </span>
     </button>
   );

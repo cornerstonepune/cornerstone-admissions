@@ -258,3 +258,58 @@ export function pipelineStats(
   }
   return s;
 }
+
+/** The board's filter bar (client-side, on the deals already loaded). Empty strings mean "any". */
+export interface BoardFilter {
+  q: string;
+  campus: string;
+  grade: string;
+  source: string;
+  stuckOnly: boolean;
+}
+
+export const NO_FILTER: BoardFilter = { q: "", campus: "", grade: "", source: "", stuckOnly: false };
+
+type FilterableDeal = {
+  stage_id: string;
+  lead?: LeadSummary | null;
+  contact?: { name?: string | null; phone?: string | null } | null;
+};
+
+const digits = (s: string) => s.replace(/\D/g, "");
+
+/** The deals the filter lets through. Search matches child name, parent name or phone (case-insensitive; a query with
+ * digits also matches the phone ignoring spaces and +). Campus, grade, source and stuck only apply to leads. */
+export function filterBoard<T extends FilterableDeal>(
+  deals: readonly T[],
+  f: BoardFilter,
+  stuckAfter: Record<string, number>,
+): T[] {
+  const q = f.q.trim().toLowerCase();
+  const qDigits = digits(q);
+  return deals.filter(({ stage_id, lead, contact }) => {
+    if (q) {
+      const text = [lead?.child_name, contact?.name, contact?.phone].filter(Boolean).join(" ").toLowerCase();
+      if (!text.includes(q) && !(qDigits && digits(contact?.phone ?? "").includes(qDigits))) return false;
+    }
+    if (f.campus && lead?.campus?.label !== f.campus) return false;
+    if (f.grade && lead?.grade !== f.grade) return false;
+    if (f.source && lead?.source?.label !== f.source) return false;
+    if (f.stuckOnly && !(lead && !lead.exit && !lead.admitted_at && isStuck(lead.days_in_stage, stuckAfter[stage_id])))
+      return false;
+    return true;
+  });
+}
+
+/** The campus, grade and source choices present on the board (campuses in their settings order). */
+export function filterOptions(deals: readonly FilterableDeal[]): { campuses: string[]; grades: string[]; sources: string[] } {
+  const leads = deals.flatMap((d) => (d.lead ? [d.lead] : []));
+  const uniq = (xs: (string | null | undefined)[]) =>
+    [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const campusOrder = new Map(leads.flatMap((l) => (l.campus ? [[l.campus.label, l.campus.sort_order] as const] : [])));
+  return {
+    campuses: [...campusOrder.keys()].sort((a, b) => campusOrder.get(a)! - campusOrder.get(b)!),
+    grades: uniq(leads.map((l) => l.grade)),
+    sources: uniq(leads.map((l) => l.source?.label)),
+  };
+}
