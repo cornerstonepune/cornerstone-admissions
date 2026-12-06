@@ -63,7 +63,11 @@ export function LeadCard({
         {lead.exit === "dormant" ? <StatusChip tone="quiet">Dormant</StatusChip> : null}
         {lead.admitted_at ? <StatusChip tone="ok">Admitted</StatusChip> : null}
         {stuck ? (
-          <StatusChip tone="wait">Stuck {days} d</StatusChip>
+          // the amber card already says stuck: the chip only carries the days, the word stays for a screen reader
+          <StatusChip tone="wait">
+            <span className="sr-only">Stuck </span>
+            {days} d
+          </StatusChip>
         ) : open && days != null ? (
           <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
             {days} d<span className="sr-only"> in stage</span>
