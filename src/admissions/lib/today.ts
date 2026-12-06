@@ -1,5 +1,6 @@
-// The Today list (S-today, #69, ADR 0028): who to call, who visits, who is stuck. Pure: the API route reads the rows with
-// the caller's RLS client and this turns them into the four lists, worst first. "Today" is the day in India.
+// The Today list (S-today, #69, ADR 0028, ADR 0043): who to call, who visits, who is stuck, and the one ranked "Do next"
+// list the screen shows. Pure: the API route reads the rows with the caller's RLS client and this turns them into the
+// lists, worst first. "Today" is the day in India.
 import { isStuck, stuckAfterByStage, type AlertSetting } from "./pipeline";
 
 const HOUR = 3_600_000;
@@ -89,6 +90,25 @@ export interface DoneRow {
   doneAt: string;
 }
 
+/** What to do for a family on the Do next list (GLOSSARY). */
+export type Verb = "Reply" | "Call" | "Email" | "Nudge";
+/** wrote = the parent wrote last and nobody answered; untouched = a new lead past the Settings hours (GLOSSARY). */
+export type NextKind = "wrote" | "overdue" | "untouched" | "due" | "stuck";
+
+export interface NextRow {
+  key: string;
+  leadId: string;
+  kind: NextKind;
+  verb: Verb;
+  family: string;
+  parent: string;
+  line: string; // the one-line why
+  late: boolean; // red chip; amber otherwise
+  chip: string | null; // age or overdue words; null for a task due later today (the screen shows its time)
+  dueAt?: string;
+  order: number; // within its kind, smaller first: when the wait began, when the task fell due, or minus days over limit
+}
+
 export interface Today {
   untouchedHours: number | null; // the Settings alert; null when it is not set
   calls: CallRow[];
@@ -96,6 +116,7 @@ export interface Today {
   visits: VisitRow[];
   stuck: StuckRow[];
   done: DoneRow[];
+  next: NextRow[]; // Do next: every family to act on, ranked by rankNext
 }
 
 const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : -Infinity);
@@ -103,6 +124,27 @@ const latest = (isos: (string | null | undefined)[]) => Math.max(-Infinity, ...i
 const iso = (t: number) => (Number.isFinite(t) ? new Date(t).toISOString() : null);
 
 export const familyOf = (l: LeadName) => `${l?.child_name || "Child"}${l?.grade ? ` (${l.grade})` : ""}`;
+
+/** Email when the task's notes ask to email, mail or send something; otherwise a call. */
+export const verbFor = (notes: string | null): Verb => (/\b(e-?mail|mail|send)/i.test(notes ?? "") ? "Email" : "Call");
+
+/** Short age: minutes under an hour, hours under two days, then days. */
+export function age(msAgo: number): string {
+  if (msAgo < HOUR) return `${Math.max(0, Math.floor(msAgo / 60_000))} min`;
+  if (msAgo < 2 * DAY) return `${Math.floor(msAgo / HOUR)} h`;
+  return `${Math.floor(msAgo / DAY)} d`;
+}
+
+const TIER: Record<NextKind, number> = { wrote: 0, overdue: 1, untouched: 2, due: 3, stuck: 4 };
+
+/** Do next, most urgent first (ADR 0043): parent wrote with no reply, overdue tasks, untouched new leads, tasks due
+ * today, stuck. Within each, by `order`. A family shows once, at its most urgent row. */
+export function rankNext(rows: NextRow[]): NextRow[] {
+  const seen = new Set<string>();
+  return [...rows]
+    .sort((a, b) => TIER[a.kind] - TIER[b.kind] || a.order - b.order)
+    .filter((r) => !seen.has(r.leadId) && Boolean(seen.add(r.leadId)));
+}
 
 export function buildToday(input: TodayInput, now: Date = new Date()): Today {
   const { start, end } = dayBounds(now);
@@ -115,11 +157,13 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
 
   const untouched: CallRow[] = [];
   const stuck: StuckRow[] = [];
+  const next: NextRow[] = [];
   for (const l of input.leads) {
     const convs = l.contact?.conversations ?? [];
     const lastInbound = latest(convs.map((c) => c.last_inbound_at));
     const lastContact = Math.max(lastInbound, latest(convs.map((c) => c.last_reply_at)));
     const stage = stageName.get(l.deal?.stage_id ?? "") ?? "";
+    const who = { leadId: l.id, family: familyOf(l), parent: l.contact?.name ?? "" };
 
     // Untouched (GLOSSARY): the family is waiting on us (new lead, or wrote last) and nobody has acted since —
     // no stage move by a person, no call logged, no reply from staff — for longer than the Settings alert.
@@ -132,49 +176,79 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
       latest(l.lead_activity.filter((a) => a.kind === "call_task").map((a) => a.done_at)),
       latest(convs.map((c) => c.last_reply_at)),
     );
-    if (untouchedHours != null && lastAction < waitingSince && t - waitingSince > untouchedHours * HOUR) {
+    const waiting = lastAction < waitingSince;
+    const over = untouchedHours != null && t - waitingSince > untouchedHours * HOUR;
+    if (waiting && over) {
       untouched.push({
         leadId: l.id,
         key: `u-${l.id}`,
         why: "untouched",
         hours: Math.floor((t - waitingSince) / HOUR),
-        family: familyOf(l),
-        parent: l.contact?.name ?? "",
+        family: who.family,
+        parent: who.parent,
         stage,
         reason: lastInbound > ms(l.created_at) ? "Parent wrote, no reply yet" : "New lead, no action yet",
         lastContact: iso(Number.isFinite(lastContact) ? lastContact : ms(l.created_at)),
       });
     }
+    // Do next: a parent who wrote last is owed a reply now, before the untouched alert's hours run out.
+    const ago = age(t - waitingSince);
+    if (waiting && waitingSince === lastInbound) {
+      next.push({ ...who, key: `r-${l.id}`, kind: "wrote", verb: "Reply", line: `Parent wrote ${ago} ago, no reply`, late: over, chip: ago, order: waitingSince });
+    } else if (waiting && over) {
+      next.push({ ...who, key: `n-${l.id}`, kind: "untouched", verb: "Call", line: `New lead ${ago}, no action`, late: true, chip: ago, order: waitingSince });
+    }
 
     const limit = stuckAfter[l.deal?.stage_id ?? ""];
     if (isStuck(l.days_in_stage, limit)) {
-      stuck.push({ leadId: l.id, family: familyOf(l), stage, days: l.days_in_stage!, limit });
+      const days = l.days_in_stage!;
+      stuck.push({ leadId: l.id, family: who.family, stage, days, limit });
+      next.push({ ...who, key: `s-${l.id}`, kind: "stuck", verb: "Nudge", line: `Stuck ${days} d in ${stage}`, late: false, chip: `${days - limit} d over`, order: limit - days });
     }
   }
   untouched.sort((a, b) => b.hours! - a.hours!);
   stuck.sort((a, b) => b.days - b.limit - (a.days - a.limit));
 
+  const openTasks = input.tasks
+    .filter((c) => !c.done_at && ms(c.due_at) < end && open.has(c.lead_id))
+    .sort((a, b) => ms(a.due_at) - ms(b.due_at));
   // A family shows once: an untouched lead's call tasks wait behind its untouched row.
   const shown = new Set(untouched.map((r) => r.leadId));
-  const due: CallRow[] = input.tasks
-    .filter((c) => !c.done_at && ms(c.due_at) < end && open.has(c.lead_id) && !shown.has(c.lead_id))
-    .sort((a, b) => ms(a.due_at) - ms(b.due_at))
-    .map((c) => {
-      const l = open.get(c.lead_id)!;
-      const convs = l.contact?.conversations ?? [];
-      const last = Math.max(latest(convs.map((x) => x.last_inbound_at)), latest(convs.map((x) => x.last_reply_at)));
-      return {
-        leadId: c.lead_id,
-        key: c.id,
-        why: ms(c.due_at) < start ? "overdue" : "due",
-        dueAt: c.due_at,
-        family: familyOf(l),
-        parent: l.contact?.name ?? "",
-        stage: stageName.get(l.deal?.stage_id ?? "") ?? "",
-        reason: c.rule ? `Rule: ${c.rule.label}` : c.notes || "Call back",
-        lastContact: iso(last),
-      };
+  const due: CallRow[] = [];
+  for (const c of openTasks) {
+    const l = open.get(c.lead_id)!;
+    const convs = l.contact?.conversations ?? [];
+    const last = Math.max(latest(convs.map((x) => x.last_inbound_at)), latest(convs.map((x) => x.last_reply_at)));
+    const overdue = ms(c.due_at) < start;
+    const reason = c.rule ? `Rule: ${c.rule.label}` : c.notes || "Call back";
+    const family = familyOf(l);
+    const parent = l.contact?.name ?? "";
+    next.push({
+      key: c.id,
+      leadId: c.lead_id,
+      kind: overdue ? "overdue" : "due",
+      verb: verbFor(c.notes),
+      family,
+      parent,
+      line: reason,
+      late: overdue,
+      chip: overdue ? `Overdue ${age(t - ms(c.due_at))}` : null,
+      dueAt: c.due_at,
+      order: ms(c.due_at),
     });
+    if (shown.has(c.lead_id)) continue;
+    due.push({
+      leadId: c.lead_id,
+      key: c.id,
+      why: overdue ? "overdue" : "due",
+      dueAt: c.due_at,
+      family,
+      parent,
+      stage: stageName.get(l.deal?.stage_id ?? "") ?? "",
+      reason,
+      lastContact: iso(last),
+    });
+  }
 
   const visits = input.visits
     .filter((v) => ms(v.starts_at) >= start && ms(v.starts_at) < end && v.status !== "cancelled" && v.status !== "rescheduled")
@@ -198,5 +272,6 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
     visits,
     stuck,
     done,
+    next: rankNext(next),
   };
 }

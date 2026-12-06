@@ -40,6 +40,7 @@ const TODAY: Today = {
   visits: [],
   stuck: [],
   done: [],
+  next: [],
 };
 
 let container: HTMLDivElement;

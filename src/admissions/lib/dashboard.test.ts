@@ -16,7 +16,7 @@ const funnel: RawReport = {
   stages: [stage("Enquiry", 40), stage("Visit booked", 12), stage("Visited", 10), stage("Admitted", 4)],
 };
 const today = (o: Partial<Today> = {}): Today => ({
-  untouchedHours: 24, calls: [], counts: { untouched: 0, due: 0, fromRules: 0, visits: 0, stuck: 0 }, visits: [], stuck: [], done: [], ...o,
+  untouchedHours: 24, calls: [], counts: { untouched: 0, due: 0, fromRules: 0, visits: 0, stuck: 0 }, visits: [], stuck: [], done: [], next: [], ...o,
 });
 const input = (o: Partial<DashInput> = {}): DashInput => ({
   leads: [
