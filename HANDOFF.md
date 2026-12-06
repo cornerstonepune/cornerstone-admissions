@@ -16,9 +16,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 - Vercel production has ANTHROPIC_API_KEY and SARVAM_API_KEY set (names checked, values not). /login 200, approve route 401.
 - Nimish on the live release (his laptop, 1280 × 598): menu should hide and show on hover; Dashboard tiles uneven and
   cut off; Today too dry; always a scroll. Fixed on this branch (ADR 0045), checked locally at 1280 × 598: no page scrolls
-  sideways or past the window. NOT live: production waits for Nimish's go after he sees the screenshots.
+  sideways or past the window. LIVE 6 Dec (5f01780, Nimish's go); checked live at 1280 × 598.
 ## Next step
-0. Nimish's go → deploy main as before (no migration this time). Screenshots were sent in chat.
 1. Nimish clicks through live: log a real call on one lead → suggestions appear → Approve. First real Claude/Sarvam run.
 2. Lakshmi's role unknown (not read): if Admin, switch to Agent (Account settings → Members) so Set up hides.
 3. Earlier open items: Supabase Auth URL config, scan the six QR codes, permanent WhatsApp token, webhooks/pg_cron to new address.
