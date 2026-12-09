@@ -18,8 +18,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 1. Nimish sends the email (or reconnects Gmail as nimish@cornerstoneschool.in for a draft there).
 2. Nimish pastes the website brief (in chat, 9 Dec) into a session on the website repo: WhatsApp button `/q/website`,
    only admissions number + email, Neev booking, 60 min / 2 families, one Cal.com constant, privacy line.
-3. WhatsApp Manager: profile (logo, about, address, email); confirm two-step verification On; payment method.
-4. Submit template `brochure_offer` (text in chat 9 Dec); Business Suite Instagram alert → Get Started.
+3. WhatsApp Manager: Nimish to confirm the profile is saved (about, category, description, address, email, website). Two-step: the number registered 9 Dec 07:23 UTC with a PIN and no error, so two-step is set to that PIN (inferred; the Manager UI no longer shows the tab). Credits loaded by UPI (Nimish, unverified by me). Business verification deferred (needs the school's legal documents).
+4. `brochure_offer` NOT submitted (Nimish, 9 Dec): instead, later build brochure/admission templates that send automatically on a pipeline stage change; staff to say which messages per stage (needs spec + ADR). Business Suite Instagram alert → Get Started.
 5. G2.3: scan a QR from a fresh phone, book a visit → welcome menu + `visit_confirmed` arrive.
 6. Email from the portal: Nimish told staff "in a week or so". Needs a spec + ADR first (send-as admissions@).
 ## Blocked / open questions
