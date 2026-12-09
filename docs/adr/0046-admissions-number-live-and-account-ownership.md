@@ -22,9 +22,13 @@ by an admissions address that Lakshmi ma'am manages, not by him.
   `ENCRYPTION_KEY`: a new key cannot open anything locked with the old one. Its only other copy is Nimish's password
   manager.
 - **Ownership:** a Google Workspace user `admissions@cornerstoneschool.in` (a real user, not a group: Cal.com must sign
-  in to its calendar) owns the admissions accounts: the mailbox, Cal.com and its calendar, and Admin on the Meta
-  business. Lakshmi ma'am holds and uses it; Nimish stays a second admin on each, so one person leaving or losing a
-  phone never locks the school out. The SIM is with Lakshmi ma'am and must be kept recharged.
+  in to its calendar) owns the admissions accounts: the mailbox, Cal.com and its calendar. Lakshmi ma'am holds and
+  uses it; Nimish stays a second admin on each, so one person leaving or losing a phone never locks the school out.
+  The SIM is with Lakshmi ma'am and must be kept recharged.
+- **Meta is the exception** (Nimish, 9 Dec): Meta lets only real people into a business portfolio, and accepting the
+  invite as admissions@ meant creating a Facebook profile for a non-person, which Meta disables. So Nimish stays the
+  only Meta admin for now. Known risk: if his Facebook is locked, nobody can manage the WhatsApp account; the fix is to
+  invite Lakshmi ma'am with her own Facebook (Messaging account, full access) when convenient.
 - **Stays with Nimish:** Vercel, Supabase, GitHub, the Anthropic and Sarvam keys, the domain's DNS.
 - **One name parents see: "Cornerstone Admissions"** (Nimish, 9 Dec): the WhatsApp display name, the Cal.com account
   name (set 9 Dec through the API) and the Google user's name. The welcome menu's first line names it too; that text

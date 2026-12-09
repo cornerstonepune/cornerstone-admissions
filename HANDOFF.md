@@ -12,8 +12,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 - Merged #129: 7 Dependabot updates in one PR; those 7 PRs and #125 closed. #115 (shadcn) closed: it broke typecheck.
 - This branch: shadcn 4.23.1 + fix (root tsconfig excludes `mcp-server`; CI typechecks it on its own install). LESSONS.
 ## Next step
-1. Nimish: admin.google.com → Users → admissions@ → photo + name "Cornerstone Admissions" (user can't change own photo).
-2. Nimish: Meta Business settings → People → invite admissions@, full control; Nimish stays admin.
+1. Done 9 Dec: admissions@ Google name "Cornerstone Admissions" + logo (set by admin).
+2. Meta: Nimish stays sole admin (ADR 0046); later invite Lakshmi ma'am's own Facebook. Cancel the admissions@ invite.
 3. Nimish merges the shadcn/mcp-server PR. No other PRs open.
 4. Lakshmi ma'am → Admin in Team members; she must never install WhatsApp with the admissions number.
 5. WhatsApp profile (logo, address, website). Submit admission templates → G2.3. Privacy-page draft for the website.
