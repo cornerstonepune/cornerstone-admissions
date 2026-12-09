@@ -13,7 +13,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 - Not deployed from this branch: docs only (ADR 0046, PROJECT.md M2, LESSONS, setup doc). Main's frame fix (ADR 0045)
   still waits for Nimish's go from 6 Dec — not checked this session whether it shipped.
 ## Next step
-1. Nimish creates Workspace user admissions@cornerstoneschool.in (no admin tool here). Then Claude moves Cal.com via
+1. admissions@ exists (9 Dec). Cal.com: Nimish changes the email in Settings, then connects admissions@'s calendar. Then via
    CAL_API_KEY (account id 3370758): email → admissions@, maybe username → `cornerstone-admissions` (needs Nimish's yes;
    breaks links: 3 in the Admissions welcome flow, campus Visit links, website button). Someone signed in as
    admissions@ connects its Google Calendar in Cal.com (today it writes to nimish@).
@@ -23,7 +23,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 ## Blocked / open questions
 - Clean-up once stable: `chatwoot` system user (full control of the app), test WhatsApp account, fresh admissions-bot
   token (current one passed through a browser URL). Never "Revoke tokens" without replacing the token in Settings first.
-- Which name parents see: menu says "Cornerstone School, Pune", WhatsApp "Cornerstone Admissions", site "Cornerstone Gurukul".
+- Name decided: "Cornerstone Admissions" (ADR 0046). Cal.com name set; its email is still nimish@ (the API ignored the change).
 - ADR 0026 column revoke: follow-up only (ciphertext).
 ## Don't repeat
 - Meta "WhatsApp accounts" ≠ WABA: assign the **Messaging account**. "Invalid parameter" → Graph API Explorer for error_user_msg.

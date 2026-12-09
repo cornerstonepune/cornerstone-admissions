@@ -26,6 +26,9 @@ by an admissions address that Lakshmi ma'am manages, not by him.
   business. Lakshmi ma'am holds and uses it; Nimish stays a second admin on each, so one person leaving or losing a
   phone never locks the school out. The SIM is with Lakshmi ma'am and must be kept recharged.
 - **Stays with Nimish:** Vercel, Supabase, GitHub, the Anthropic and Sarvam keys, the domain's DNS.
+- **One name parents see: "Cornerstone Admissions"** (Nimish, 9 Dec): the WhatsApp display name, the Cal.com account
+  name (set 9 Dec through the API) and the Google user's name. The welcome menu's first line names it too; that text
+  lives in the live flow, so it is edited in Flows, not in `messages/*.json`.
 - **In our app everyone logs in as themselves**, never as admissions@, so `settings_changes` keeps saying who changed
   what. Lakshmi ma'am becomes **Admin** (she manages Set up); this reverses the 6 Dec handoff's "switch her to Agent".
 - **Cal.com:** move the existing account to admissions@ (keeps event types, webhook and its secret) rather than open a
