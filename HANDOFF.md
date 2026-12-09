@@ -2,29 +2,29 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-06 · **By:** Menu on hover, Today in four cards · **Model:** claude-opus-5-5
-**Milestone:** M7 hosting live for testing; M2 hand checks open · **Branch:** fix/frame-hover-menu-today
+**Updated:** 2026-12-09 · **By:** Admissions WhatsApp number connected · **Model:** claude-opus-5-5
+**Milestone:** M7 live for testing; M2 G2.1/G2.2 passed on the real number · **Branch:** claude/jolly-planck-tsl8n6
 
 ## State
-- LIVE since 6 Dec (main 127e49a, deploy cornerstone-admissions-lm4b6xcn3): #118 Set up only for owners/admins, sidebar folded
-  by default, one-line page head · #119 Pipeline slim numbers strip, filter bar, two-line cards · #120 Today one ranked
-  "Do next" list (ADR 0043) · #121 lead panel on one page, staff approve Claude's suggestions (ADR 0044, migration 129).
-- Checked in the local app (1440 px, local test data): all four. Lead card: a simulated processed call → Approve made
-  the 24 Dec phone meeting + "Email the fee structure" task; stamp set. Real Claude/Sarvam extraction NOT tested (no keys locally).
-- Hosted DB: 129 applied after the deploy (0 conversations there, so the backfill touched nothing); column grants match
-  local on all 27 columns; 128 (already applied) and 129 now recorded in schema_migrations. Local: 129 not recorded.
-- Vercel production has ANTHROPIC_API_KEY and SARVAM_API_KEY set (names checked, values not). /login 200, approve route 401.
-- Nimish on the live release (his laptop, 1280 × 598): menu should hide and show on hover; Dashboard tiles uneven and
-  cut off; Today too dry; always a scroll. Fixed on this branch (ADR 0045), checked locally at 1280 × 598: no page scrolls
-  sideways or past the window. NOT live: production waits for Nimish's go after he sees the screenshots.
+- LIVE: +91 91751 38049 on the Cloud API (ids, env vars, rules: ADR 0046; steps: docs/whatsapp-test-number.md end).
+  Checked by Nimish 9 Dec: inbound in Inbox, reply delivered, welcome menu on a first-time phone, call back on Today.
+- Vercel production got META_APP_SECRET, META_APP_ID, ADMISSIONS_WHATSAPP_NUMBER, ENCRYPTION_KEY (new, 9 Dec). Meta app
+  published. Display name "Cornerstone Admissions".
+- Not deployed from this branch: docs only (ADR 0046, PROJECT.md M2, LESSONS, setup doc). Main's frame fix (ADR 0045)
+  still waits for Nimish's go from 6 Dec — not checked this session whether it shipped.
 ## Next step
-0. Nimish's go → deploy main as before (no migration this time). Screenshots were sent in chat.
-1. Nimish clicks through live: log a real call on one lead → suggestions appear → Approve. First real Claude/Sarvam run.
-2. Lakshmi's role unknown (not read): if Admin, switch to Agent (Account settings → Members) so Set up hides.
-3. Earlier open items: Supabase Auth URL config, scan the six QR codes, permanent WhatsApp token, webhooks/pg_cron to new address.
+1. Nimish creates Workspace user admissions@cornerstoneschool.in (no admin tool here). Then Claude moves Cal.com via
+   CAL_API_KEY (account id 3370758): email → admissions@, maybe username → `cornerstone-admissions` (needs Nimish's yes;
+   breaks links: 3 in the Admissions welcome flow, campus Visit links, website button). Someone signed in as
+   admissions@ connects its Google Calendar in Cal.com (today it writes to nimish@).
+2. Lakshmi ma'am → Admin in Team members; she must never install WhatsApp with the admissions number.
+3. WhatsApp profile (logo, address, website) in WhatsApp Manager. Submit admission templates → G2.3.
+4. Draft a privacy-page section (WhatsApp, admissions system, Claude, Sarvam) for the website's maintainer.
 ## Blocked / open questions
-- Today "untouched" counts only call logs, so a conversation logged in the composer doesn't mark a lead touched (ADR 0044 note).
-- Not stopped server-side: a hand-set meeting plus an approved follow-up on the same day books two (the box starts it unticked).
+- Clean-up once stable: `chatwoot` system user (full control of the app), test WhatsApp account, fresh admissions-bot
+  token (current one passed through a browser URL). Never "Revoke tokens" without replacing the token in Settings first.
+- Which name parents see: menu says "Cornerstone School, Pune", WhatsApp "Cornerstone Admissions", site "Cornerstone Gurukul".
+- ADR 0026 column revoke: follow-up only (ciphertext).
 ## Don't repeat
-- `~/.zshrc` exports a foreign SUPABASE_SERVICE_ROLE_KEY: local dev must unset it (launch.json does). Use http://localhost:3000.
-- Hosted DB password contains `%`: split HOSTED_DB_URL into PGUSER/PGPASSWORD/PGHOST/PGPORT/PGDATABASE; never pass the URL. Lint changed folders, not `npm run lint`.
+- Meta "WhatsApp accounts" ≠ WABA: assign the **Messaging account**. "Invalid parameter" → Graph API Explorer for error_user_msg.
+- `~/.zshrc` exports a foreign SUPABASE_SERVICE_ROLE_KEY: local dev must unset it. Hosted DB password contains `%`.
