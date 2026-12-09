@@ -2,29 +2,30 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-09 · **By:** Admissions number + account ownership; dependency PRs; mcp-server typecheck fix · **Model:** claude-opus-5-5
-**Milestone:** M7 live for testing; M2 G2.1/G2.2 passed on the real number · **Branch:** claude/jolly-planck-tsl8n6
+**Updated:** 2026-12-09 (evening) · **By:** Inlets to the admissions number; staff guide; ADR 0047 · **Model:** see session
+**Milestone:** M7 live for testing · **Branch:** claude/jolly-planck-tsl8n6
 
 ## State
-- LIVE: +91 91751 38049 on the Cloud API (ids, env vars, rules: ADR 0046). Inbound, replies, welcome menu, call back checked.
-- Cal.com (checked by API 9 Dec): name "Cornerstone Admissions", email admissions@, Google Calendar admissions@ for
-  bookings and busy-check, nimish@ removed, webhook to /api/admissions/calcom active. Username still `nimish-shah-zp0z89`.
-- Merged #129: 7 Dependabot updates in one PR; those 7 PRs and #125 closed. #115 (shadcn) closed: it broke typecheck.
-- Templates: 9 migrated from the Test WABA to 2639… and synced 9 Dec; all Approved with new ids (DB checked). LESSONS.
-- This branch: shadcn 4.23.1 + fix (root tsconfig excludes `mcp-server`; CI typechecks it on its own install). LESSONS.
+- QR `/q/<tag>` ×6 → `wa.me/919175138049` (curl-checked live, both domains). Env var fixed in Vercel project
+  `cornerstone-admissions`; stray copies removed from `cornerstone-assessment`.
+- Facebook: bio, phone, email admissions@, "Learn more" → `/q/insta_fb` (clicked: opens 919175138049); linked WhatsApp
+  (99308 09451) disconnected; Messenger + Instagram auto-reply → `/q/insta_fb`. ADR 0047.
+- Lakshmi ma'am and Akanksha ma'am are Admin in the portal (DB checked). SIM: postpaid, in Lakshmi ma'am's phone.
+- Staff docs in Nimish's Drive: guide PDF (9 pages) and "Admissions contact updates - checklist for Akanksha ma'am"
+  (shared with both). Email draft with the PDF is in the personal Gmail (connector), not yet sent.
+- Cal.com username: renamed and reverted the same day; still `nimish-shah-zp0z89`. Rename = one switch (ADR 0047).
 ## Next step
-1. Done 9 Dec: admissions@ Google name "Cornerstone Admissions" + logo (set by admin).
-2. Meta: Nimish stays sole admin (ADR 0046); later invite Lakshmi ma'am's own Facebook. Cancel the admissions@ invite.
-3. Nimish merges the shadcn/mcp-server PR. No other PRs open.
-4. Lakshmi ma'am → Admin in Team members; she must never install WhatsApp with the admissions number.
-5. G2.3: book a visit from a phone that has chatted → `visit_confirmed` arrives. Payment method on the WABA. WhatsApp
-   profile. Then switch on follow-up rules. Privacy-page draft for the website.
+1. Nimish sends the email (or reconnects Gmail as nimish@cornerstoneschool.in for a draft there).
+2. Nimish pastes the website brief (in chat, 9 Dec) into a session on the website repo: WhatsApp button `/q/website`,
+   only admissions number + email, Neev booking, 60 min / 2 families, one Cal.com constant, privacy line.
+3. WhatsApp Manager: Nimish to confirm the profile is saved (about, category, description, address, email, website). Two-step: the number registered 9 Dec 07:23 UTC with a PIN and no error, so two-step is set to that PIN (inferred; the Manager UI no longer shows the tab). Credits loaded by UPI (Nimish, unverified by me). Business verification deferred (needs the school's legal documents).
+4. `brochure_offer` NOT submitted (Nimish, 9 Dec): instead, later build brochure/admission templates that send automatically on a pipeline stage change; staff to say which messages per stage (needs spec + ADR). Business Suite Instagram alert → Get Started.
+5. G2.3: scan a QR from a fresh phone, book a visit → welcome menu + `visit_confirmed` arrive.
+6. Email from the portal: Nimish told staff "in a week or so". Needs a spec + ADR first (send-as admissions@).
 ## Blocked / open questions
-- Cal.com username → `cornerstone-admissions` and deleting default events 15min/30min/secret: waits for Nimish's yes;
-  rename breaks 3 links in the Admissions welcome flow, campus Visit links and the website button.
-- Greeting edit in Flows (9 Dec) not verified: no hosted DB access; test from a never-used phone.
-- Clean-up: `chatwoot` system user, test WhatsApp account, fresh admissions-bot token (save new one before any revoke).
-- ADR 0026 column revoke: follow-up only (ciphertext).
+- Google listing (shows 98195 56142): Nimish has no access; Akanksha ma'am's checklist. Justdial same.
+- Whose are 99308 09451 / 98195 56142 / 96070 01662: staff should redirect parents.
+- Clean-up later: `chatwoot` system user, test WABA, fresh token (save new one before any revoke). ADR 0026 follow-up.
 ## Don't repeat
-- Meta "WhatsApp accounts" ≠ WABA: assign the **Messaging account**. "Invalid parameter" → Graph API Explorer for error_user_msg.
-- Local `npm run build` needs CI's dummy env (ci.yml lines 28–31) or it fails on /forgot-password.
+- Rename anything parents click only after grepping repo + DB (`flow_nodes`, `admissions_settings`). LESSONS.
+- Never connect the admissions number inside Facebook/Instagram/Google; use the `/q/<tag>` link.
