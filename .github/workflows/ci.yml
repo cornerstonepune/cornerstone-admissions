@@ -46,6 +46,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # mcp-server is its own package with its own lockfile; check it
+      # against its own dependencies, not the app's.
+      - name: Typecheck mcp-server
+        run: npm ci --prefix mcp-server && npm run typecheck --prefix mcp-server
+
       - name: Test
         run: npm test
 
