@@ -113,9 +113,9 @@ _Status as of 2026-11-26 (ADR 0032). "Built" = merged with CI green; Nimish has 
 - **Depends on:** M0.
 - **Issues:** all closed: #52 (hidden routes), #7 (theme), #63 (theme follow-ups), #18 (frame). PRs #60, #62, #75, #79.
 
-### M2 — WhatsApp on the test number · Code merged, hand checks not done
+### M2 — WhatsApp on the test number · Live on the real number (9 Dec); template check open
 - **Delivers:** tunnel, Meta test app, webhook; written finding on connecting the real number.
-- **Goals:** [ ] G2.1 an inbound message appears in the inbox · [ ] G2.2 a reply is delivered · [ ] G2.3 a template sends · [x] G2.4 an unsigned webhook POST is rejected (`src/app/api/whatsapp/webhook/route.signature.test.ts`).
+- **Goals:** [x] G2.1 an inbound message appears in the inbox · [x] G2.2 a reply is delivered (both by hand on +91 91751 38049, 9 Dec, ADR 0046) · [ ] G2.3 a template sends · [x] G2.4 an unsigned webhook POST is rejected (`src/app/api/whatsapp/webhook/route.signature.test.ts`).
 - **Issue:** #65 (open until G2.1–G2.3 are checked by hand on the test number). PR #83 (signature check, setup doc).
 - **Needs from Nimish:** brief §10 items 4–7 (Meta test app, a phone).
 

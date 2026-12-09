@@ -43,3 +43,19 @@ What changes when we move from the test number to Cornerstone's real number:
 - **Permanent hosted URL**: the tunnel dies when your laptop sleeps. The real number needs the app deployed at a fixed address (M7 hosted project, ADR 0009), with the Callback URL changed once to that address.
 - **Templates**: our own admission templates need Meta approval; `hello_world` is for testing only.
 - **Secrets**: the live App Secret and access token go into the hosting provider's settings, never into a file in the repo.
+
+## What it took on 9 Dec (ADR 0046)
+The real number +91 91751 38049 is live. In order, the steps that mattered:
+1. Delete the number's account in **every** WhatsApp/WhatsApp Business app first, then keep it off phones. Check
+   `https://wa.me/<number>`: it must show no person's name.
+2. Meta app → WhatsApp → API Setup → Add phone number (display name = the brand parents know).
+3. System user **admissions-bot**: assign the app *and* the **Messaging account** (Business settings → Accounts →
+   Messaging accounts; the "WhatsApp accounts" page is only the number's profile), full control; then generate the
+   token (never expires, the two `whatsapp_business_*` permissions).
+4. Vercel production: `META_APP_SECRET` (App settings → Basic → App secret; not the token), `META_APP_ID`,
+   `ADMISSIONS_WHATSAPP_NUMBER`, `ENCRYPTION_KEY` (64 hex characters, `openssl rand -hex 32`, never change it). Redeploy.
+5. App Settings → WhatsApp: Phone Number ID, WABA ID (WhatsApp Manager's address bar `asset_id=`), token, verify
+   token, 6-digit PIN → Save Configuration → "Live".
+6. Publish the Meta app (privacy policy URL); unpublished apps get no real messages. Webhook fields: `messages`,
+   `message_template_status_update`, `message_template_quality_update`.
+7. If Meta answers only "Invalid parameter", run the same call in Graph API Explorer to see `error_user_msg`.
