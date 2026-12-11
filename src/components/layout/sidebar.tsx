@@ -131,6 +131,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                       key={d.href}
                       href={d.href}
                       aria-current={on ? "page" : undefined}
+                      aria-label={d.label}
+                      aria-describedby={count ? `count-${d.icon}` : undefined}
                       className={cn(
                         // a mouse menu from 701 px: rows of 32 px, so every door fits a laptop screen without scrolling
                         "flex min-h-[var(--tap)] items-center gap-[var(--space-2)] rounded-[var(--radius-control)] px-[var(--space-2)] text-label font-semibold no-underline wide:min-h-[var(--space-4)]",
@@ -147,7 +149,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                       </span>
                       <span className="min-w-0 flex-1 truncate">{d.label}</span>
                       {count ? (
-                        <b className="rounded-[var(--radius-pill)] bg-[var(--action)] px-[var(--space-1)] text-caption text-[var(--action-ink)] tabular-nums">
+                        <b id={`count-${d.icon}`} className="rounded-[var(--radius-pill)] bg-[var(--action)] px-[var(--space-1)] text-caption text-[var(--action-ink)] tabular-nums">
                           {count}
                           <span className="sr-only"> unread</span>
                         </b>

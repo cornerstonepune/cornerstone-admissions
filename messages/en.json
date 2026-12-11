@@ -1607,8 +1607,8 @@
     }
   },
   "Settings": {
-    "pageTitle": "Settings",
-    "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",
+    "pageTitle": "Account settings",
+    "pageDesc": "Your login, the team and the WhatsApp connection. Pick a section to manage it.",
     "sectionsNav": "Settings sections",
     "overview": {
       "notSetup": "Not set up yet",
