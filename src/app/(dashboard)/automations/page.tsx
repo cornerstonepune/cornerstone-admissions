@@ -204,13 +204,10 @@ export default function AutomationsPage() {
       )}
 
       {automations.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Zap className="h-6 w-6 text-primary" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-foreground">{t("emptyTitle")}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("emptyDesc")}
+        <div data-block="EmptyState" className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-control)] border border-dashed border-border px-[var(--space-3)] py-[var(--space-2)]">
+          <Zap aria-hidden className="size-5 shrink-0 text-[var(--ink-muted)]" />
+          <p className="m-0">
+            <b className="font-semibold">{t("emptyTitle")}</b> <span className="text-[var(--ink-muted)]">{t("emptyDesc")}</span>
           </p>
         </div>
       ) : (

@@ -47,7 +47,7 @@ function Item({ m, onOpen, roomy }: { m: Meeting; onOpen: () => void; roomy?: bo
       type="button"
       onClick={onOpen}
       title={[familyOf(m), labelOf(m), m.campus?.label, m.note].filter(Boolean).join(" · ")}
-      className={`flex w-full min-w-0 flex-wrap items-center gap-x-[var(--space-1)] rounded-[var(--radius-small)] px-[var(--space-1)] py-0.5 text-start text-caption ${look(m)} ${m.status === "visited" || m.status === "no_show" ? "opacity-70" : ""}`}
+      className={`flex min-h-[calc(var(--space-4)+var(--space-0))] w-full min-w-0 flex-wrap items-center gap-x-[var(--space-1)] rounded-[var(--radius-small)] px-[var(--space-1)] py-0.5 text-start text-caption ${look(m)} ${m.status === "visited" || m.status === "no_show" ? "opacity-70" : ""}`}
     >
       <span className="flex flex-none items-center gap-[var(--space-1)] whitespace-nowrap tabular-nums">
         <Icon name={m.kind} size={14} />
@@ -181,7 +181,7 @@ export function CalendarScreen() {
                           type="button"
                           aria-expanded={wide === day}
                           onClick={() => setWide(wide === day ? null : day)}
-                          className="justify-self-start px-[var(--space-1)] text-caption font-semibold text-[var(--link)]"
+                          className="min-h-[calc(var(--space-4)+var(--space-0))] justify-self-start px-[var(--space-1)] text-caption font-semibold text-[var(--link)]"
                         >
                           {wide === day ? "Show fewer" : `+${list.length - PER_DAY} more`}
                         </button>
