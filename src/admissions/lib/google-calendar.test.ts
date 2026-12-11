@@ -6,29 +6,39 @@ const h = vi.hoisted(() => ({
   toWrite: [] as unknown[],
   toRemove: [] as unknown[],
   stamps: [] as { id: unknown; row: Record<string, unknown> }[],
+  claims: [] as { id: unknown; row: Record<string, unknown> }[],
 }));
 
 vi.mock("@/lib/automations/admin-client", () => ({
   supabaseAdmin: () => ({
+    // A thenable builder: reads resolve to the queued rows, updates are recorded (a claim always succeeds).
     from: () => {
       let row: Record<string, unknown> | null = null;
+      let id: unknown = null;
       let removing = false;
+      let claim = false;
       const b: Record<string, unknown> = {};
-      b.select = () => b;
+      const self = () => b;
+      b.select = () => ((claim = row !== null), b);
       b.update = (r: Record<string, unknown>) => ((row = r), b);
       b.eq = (col: string, v: unknown) => {
-        if (row && col === "id") {
-          h.stamps.push({ id: v, row });
-          return Promise.resolve({ error: null });
-        }
-        if (col === "gcal_synced_status") removing = true;
+        if (col === "id") id = v;
+        else if (col === "gcal_synced_status" && !row) removing = true;
         return b;
       };
-      b.is = () => b;
-      b.gte = () => b;
-      b.order = () => b;
-      b.in = () => b;
-      b.limit = () => Promise.resolve({ data: removing ? h.toRemove : h.toWrite, error: null });
+      b.is = self;
+      b.gte = self;
+      b.order = self;
+      b.in = self;
+      b.limit = self;
+      b.then = (resolve: (v: unknown) => void) => {
+        if (row) {
+          if (!claim) h.stamps.push({ id, row });
+          else h.claims.push({ id, row });
+          return resolve({ data: [{ id }], error: null });
+        }
+        return resolve({ data: removing ? h.toRemove : h.toWrite, error: null });
+      };
       return b;
     },
   }),
@@ -81,6 +91,7 @@ beforeEach(() => {
   h.toWrite = [];
   h.toRemove = [];
   h.stamps = [];
+  h.claims = [];
 });
 
 describe("calendarConfig", () => {
@@ -116,19 +127,24 @@ describe("runCalendarSync", () => {
     expect(g.calls).toHaveLength(0);
   });
 
-  it("writes a staff-booked meeting as our own event, emailing the guest, and stamps it", async () => {
+  it("writes a staff-booked meeting as our own event after claiming it, emailing the guest, and stamps it", async () => {
     h.toWrite = [visit()];
     const g = google();
     expect(await runCalendarSync(NOW, g.f, cfg)).toMatchObject({ written: 1, failed: 0 });
     const insert = g.calls.find((c) => c.method === "POST")!;
     expect(insert.url.searchParams.get("sendUpdates")).toBe("all");
     expect(insert.url.pathname).toContain(encodeURIComponent("admissions@school.test"));
+    expect(h.claims[0].row).toEqual({ gcal_synced_status: "writing" });
     expect(h.stamps[0].row).toMatchObject({ gcal_event_id: "new-event", gcal_owner: "ours", gcal_synced_status: "booked" });
   });
 
   it("adds the guest to Cal.com's own event instead of making a second one, without emailing the parent", async () => {
     h.toWrite = [visit({ cal_booking_id: "cal-1" })];
-    const g = google([{ id: "cal-ev", start: { dateTime: "2026-12-15T10:00:00+05:30" }, attendees: [{ email: "parent@x.com" }] }]);
+    const calcomDesc = "What:\nVisit the school\n\nWho:\nCornerstone Admissions";
+    const g = google([
+      { id: "hand-made", start: { dateTime: "2026-12-15T10:00:00+05:30" }, description: "Lakshmi's own note" },
+      { id: "cal-ev", start: { dateTime: "2026-12-15T10:00:00+05:30" }, description: calcomDesc, attendees: [{ email: "parent@x.com" }] },
+    ]);
     await runCalendarSync(NOW, g.f, cfg);
     expect(g.calls.some((c) => c.method === "POST")).toBe(false);
     const patch = g.calls.find((c) => c.method === "PATCH")!;
@@ -169,7 +185,7 @@ describe("runCalendarSync", () => {
     const deletes = g.calls.filter((c) => c.method === "DELETE");
     expect(deletes).toHaveLength(1);
     expect(deletes[0].url.pathname).toContain("ours-1");
-    expect(h.stamps.map((s) => s.row.gcal_synced_status)).toEqual(["cancelled", "rescheduled"]);
+    expect(h.claims.map((c) => c.row.gcal_synced_status)).toEqual(["cancelled", "rescheduled"]);
   });
 
   it("records a Google failure on the meeting and carries on", async () => {
@@ -181,6 +197,6 @@ describe("runCalendarSync", () => {
       return n++ === 0 ? new Response("nope", { status: 403 }) : new Response(JSON.stringify({ id: "e2" }));
     }) as typeof fetch;
     expect(await runCalendarSync(NOW, f, cfg)).toMatchObject({ written: 1, failed: 1 });
-    expect(h.stamps[0]).toMatchObject({ id: "a", row: { gcal_error: expect.stringContaining("403") } });
+    expect(h.stamps[0]).toMatchObject({ id: "a", row: { gcal_synced_status: null, gcal_error: expect.stringContaining("403") } });
   });
 });

@@ -13,11 +13,11 @@ const API = "https://www.googleapis.com/calendar/v3";
 const BATCH = 25;
 /** Cal.com makes its event a moment before its webhook lands: give it this long before looking for it. */
 export const CALCOM_GRACE_MS = 10 * 60_000;
-/** Older meetings are history; nothing to block. */
-const LOOKBACK_MS = 30 * 86_400_000;
 const MINUTES: Record<string, number> = { campus: 45, virtual: 30, phone: 15 };
 const KIND_LABEL: Record<string, string> = { campus: "Campus visit", virtual: "Video call", phone: "Phone call" };
 const TAG = "admissionsVisit"; // private extended property on events we make
+/** Cal.com's events open with "What:" and list "Who:"; a hand-made event at the same moment is left alone. */
+const isCalcomEvent = (e: GEvent) => !e.extendedProperties?.private?.[TAG] && /^What:/.test(e.description ?? "") && /\nWho:/.test(e.description ?? "");
 
 export interface CalendarConfig {
   clientEmail: string;
@@ -113,6 +113,7 @@ export function eventFor(v: SyncVisit, guests: string[]) {
 
 interface GEvent {
   id: string;
+  description?: string;
   start?: { dateTime?: string };
   attendees?: { email?: string }[];
   extendedProperties?: { private?: Record<string, string> };
@@ -174,15 +175,26 @@ const SELECT =
   "id, starts_at, kind, status, meeting_url, cal_booking_id, created_at, gcal_event_id, gcal_owner, " +
   "campus:admissions_settings(label), lead:leads(child_name, grade, contact:contacts(name, phone))";
 
-/** Writes new booked meetings to the calendar and takes off ours that were cancelled or rescheduled. Never throws. */
+/**
+ * Writes upcoming booked meetings to the calendar and takes off ours that were cancelled or rescheduled. Never throws.
+ * Each row is claimed with a conditional update first (gcal_synced_status null -> 'writing', 'booked' -> its new
+ * status), so two overlapping runs never both write it. Rows that failed before go last, so they never block new ones.
+ */
 export async function runCalendarSync(now: Date = new Date(), fetchImpl: Fetch = fetch, cfg = calendarConfig()): Promise<CalendarRun> {
   const run: CalendarRun = { written: 0, removed: 0, failed: 0 };
   if (!cfg) return { ...run, skipped: "not configured" };
   const db = supabaseAdmin();
   try {
-    const since = new Date(now.getTime() - LOOKBACK_MS).toISOString();
     const [toWrite, toRemove] = await Promise.all([
-      db.from("visits").select(SELECT).eq("status", "booked").is("gcal_synced_status", null).gte("starts_at", since).order("starts_at").limit(BATCH),
+      db
+        .from("visits")
+        .select(SELECT)
+        .eq("status", "booked")
+        .is("gcal_synced_status", null)
+        .gte("starts_at", now.toISOString())
+        .order("gcal_error", { ascending: true, nullsFirst: true })
+        .order("starts_at")
+        .limit(BATCH),
       db.from("visits").select(SELECT).eq("gcal_synced_status", "booked").in("status", ["cancelled", "rescheduled"]).limit(BATCH),
     ]);
     const error = toWrite.error ?? toRemove.error;
@@ -191,13 +203,21 @@ export async function runCalendarSync(now: Date = new Date(), fetchImpl: Fetch =
 
     const g = new Google(await accessToken(cfg, fetchImpl, now.getTime()), cfg.calendarId, fetchImpl);
     const stamp = (id: string, row: Record<string, unknown>) => db.from("visits").update(row).eq("id", id);
+    /** True when this run took the row: it still had the status we read. */
+    const claim = async (id: string, from: string | null, to: string) => {
+      const q = db.from("visits").update({ gcal_synced_status: to }).eq("id", id);
+      const { data, error: e } = await (from === null ? q.is("gcal_synced_status", null) : q.eq("gcal_synced_status", from)).select("id");
+      if (e) throw new Error(e.message);
+      return (data ?? []).length === 1;
+    };
 
     for (const v of (toWrite.data ?? []) as unknown as SyncVisit[]) {
       if (v.cal_booking_id && now.getTime() - Date.parse(v.created_at) < CALCOM_GRACE_MS) continue; // next run
       try {
+        if (!(await claim(v.id, null, "writing"))) continue; // another run has it
         const events = await g.at(v.starts_at);
         const mine = events.find((e) => e.extendedProperties?.private?.[TAG] === v.id);
-        const calcoms = v.cal_booking_id ? events.filter((e) => !e.extendedProperties?.private?.[TAG]) : [];
+        const calcoms = v.cal_booking_id ? events.filter(isCalcomEvent) : [];
         let eventId: string;
         let owner: "ours" | "calcom";
         if (mine) {
@@ -219,22 +239,23 @@ export async function runCalendarSync(now: Date = new Date(), fetchImpl: Fetch =
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         console.error("[calendar] could not write meeting", v.id, msg);
-        await stamp(v.id, { gcal_error: msg.slice(0, 500) });
+        await stamp(v.id, { gcal_synced_status: null, gcal_error: msg.slice(0, 500) }); // tried again next run
         run.failed++;
       }
     }
 
     for (const v of (toRemove.data ?? []) as unknown as SyncVisit[]) {
       try {
+        if (!(await claim(v.id, "booked", v.status))) continue;
         if (v.gcal_owner === "ours" && v.gcal_event_id) {
           await g.remove(v.gcal_event_id);
           run.removed++;
         }
-        await stamp(v.id, { gcal_synced_status: v.status, gcal_error: null });
+        await stamp(v.id, { gcal_error: null });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         console.error("[calendar] could not remove meeting", v.id, msg);
-        await stamp(v.id, { gcal_error: msg.slice(0, 500) });
+        await stamp(v.id, { gcal_synced_status: "booked", gcal_error: msg.slice(0, 500) }); // tried again next run
         run.failed++;
       }
     }
