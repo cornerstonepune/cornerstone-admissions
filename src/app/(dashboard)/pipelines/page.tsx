@@ -235,7 +235,12 @@ export default function PipelinesPage() {
   // each time-in-stage tag's count, with the other filters as they are
   const tagCounts = useMemo(() => {
     const n = (over: Partial<typeof filter>) => filterBoard(visibleDeals, { ...filter, stuckOnly: false, minDays: 0, ...over }, stuckAfter).length;
-    return { all: n({}), stuck: n({ stuckOnly: true }), byDays: Object.fromEntries(AGE_TAGS.map((a) => [a.days, n({ minDays: a.days })])) };
+    return {
+      all: n({}),
+      stuck: n({ stuckOnly: true }),
+      byDays: Object.fromEntries(AGE_TAGS.map((a) => [a.days, n({ minDays: a.days })])),
+      daycare: filterBoard(visibleDeals, { ...filter, daycare: true }, stuckAfter).length,
+    };
   }, [visibleDeals, filter, stuckAfter]);
   const boardDeals = useMemo(() => filterBoard(visibleDeals, filter, stuckAfter), [visibleDeals, filter, stuckAfter]);
 

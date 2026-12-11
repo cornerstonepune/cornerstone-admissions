@@ -24,3 +24,10 @@ was one checkbox; Nimish wants time-in-stage filters.
 ## Consequences
 - Tests that pinned free-text grades now pin the list (pipeline-filter, calcom intake: "Jr KG" is stored as K1).
 - Adding a grade (e.g. Grade 6) is a one-line change to `GRADES` plus this ADR's list.
+
+## Addendum, 11 Dec: daycare beside the grade
+Nimish: families can take any grade plus daycare. Daycare is a yes/no on the lead (`leads.daycare`, migration 130),
+not a grade value; "Daycare" stays a grade for children who only come to daycare. A typed "<grade> + Daycare" is split
+(`splitDaycare`): intake sets daycare on the lead; the sheet import keeps the grade (daycare by hand, its RPC has no
+daycare field). Migration 130 also cleans the stored grades by the mapping above. The board has a "With daycare" tag;
+the card shows "+ Daycare"; the edit form has "Also wants daycare".

@@ -1438,6 +1438,7 @@ CREATE TABLE public.leads (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     imported_at timestamp with time zone,
+    daycare boolean DEFAULT false NOT NULL,
     CONSTRAINT leads_admitted_or_exited CHECK (((exit IS NULL) OR (admitted_at IS NULL))),
     CONSTRAINT leads_exit_has_time CHECK (((exit IS NULL) = (exited_at IS NULL))),
     CONSTRAINT leads_lost_has_reason CHECK (((NOT (exit IS DISTINCT FROM 'lost'::public.lead_exit)) = (lost_reason_id IS NOT NULL)))
@@ -1449,6 +1450,13 @@ CREATE TABLE public.leads (
 --
 
 COMMENT ON COLUMN public.leads.imported_at IS 'When import_leads opened this lead from the old enquiry sheet; null otherwise. Follow-ups skip these leads.';
+
+
+--
+-- Name: COLUMN leads.daycare; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0049).';
 
 
 --

@@ -64,6 +64,7 @@ export function LeadCard({
         <b className={`line-clamp-2 text-body font-semibold [overflow-wrap:anywhere] ${named ? "" : "font-normal italic text-muted-foreground"}`}>{child}</b>
         <span className="flex min-w-0 flex-wrap items-center gap-x-[var(--space-1)] gap-y-[var(--space-0)] text-meta">
           {lead.grade ? <GradeChip grade={lead.grade} /> : null}
+          {lead.daycare ? <span className="b-gchip" data-stage="early">+ Daycare</span> : null}
           {lead.campus ? (
             <span className="font-semibold" style={{ color: campusTone(lead.campus.sort_order).color }}>
               {lead.campus.label}
@@ -96,6 +97,7 @@ function LeadDetails({
   const days = lead.days_in_stage;
   const rows: [string, React.ReactNode][] = [
     ["Grade", lead.grade ? <GradeChip grade={lead.grade} /> : "Not given"],
+    ["Daycare", lead.daycare ? "Yes" : "No"],
     [
       "Campus",
       lead.campus ? (

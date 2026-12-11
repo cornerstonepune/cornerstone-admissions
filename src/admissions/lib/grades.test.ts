@@ -1,6 +1,6 @@
 // ADR 0049: the fixed grade list and how old free-text grades map onto it.
 import { describe, expect, it } from "vitest";
-import { GRADES, gradeLabel, toGrade } from "./grades";
+import { GRADES, gradeLabel, splitDaycare, toGrade } from "./grades";
 
 describe("grades", () => {
   it("is the school's list, in order", () => {
@@ -17,7 +17,18 @@ describe("grades", () => {
     expect(toGrade("Playgroup + Daycare")).toBeNull();
     expect(toGrade("Grade 7")).toBeNull();
     expect(toGrade("")).toBeNull();
-    expect(gradeLabel("Playgroup + Daycare")).toBe("Playgroup + Daycare");
+    expect(gradeLabel("Something else")).toBe("Something else");
     expect(gradeLabel("Jr KG")).toBe("K1");
+  });
+});
+
+describe("daycare beside the grade (any grade can come with it)", () => {
+  it("splits a typed grade that carries daycare", () => {
+    expect(splitDaycare("Playgroup + Daycare")).toEqual({ grade: "PG", daycare: true });
+    expect(splitDaycare("Nursery & daycare")).toEqual({ grade: "Nursery", daycare: true });
+    expect(splitDaycare("Grade 2 with Day care")).toEqual({ grade: "Grade 2", daycare: true });
+    expect(splitDaycare("Daycare")).toEqual({ grade: "Daycare", daycare: false });
+    expect(splitDaycare("Jr KG")).toEqual({ grade: "K1", daycare: false });
+    expect(gradeLabel("Playgroup + Daycare")).toBe("PG");
   });
 });

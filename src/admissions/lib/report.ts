@@ -1,6 +1,7 @@
 // S-report (M7, #71, ADR 0027). The database counts (admissions_report, migration 116, from leads and stage history);
 // this file only says what to notice: the takeaway line, the worst stage or source, and each number's yardstick,
 // which is the same number for the period before.
+import { gradeLabel } from "./grades";
 import { addDays, addMonths, format, startOfMonth, startOfYear, subDays, subYears } from "date-fns";
 
 import { happenedHere, isStuck } from "@/admissions/lib/pipeline";
@@ -170,7 +171,7 @@ export function buildBreakdowns(rows: LeadRow[], campuses: { id: string; label: 
   const cohort = rows.filter((r) => within(r.created_at, from, to));
   const rates = cohort.length >= MIN_LEADS;
   const campusName = new Map(campuses.map((c) => [c.id, c.label]));
-  const grades = groupLeads(cohort, (r) => r.grade?.trim() || "No grade", rates);
+  const grades = groupLeads(cohort, (r) => gradeLabel(r.grade) || "No grade", rates);
   const byCampus = groupLeads(cohort, (r) => campusName.get(r.campus_id ?? "") ?? "No campus", rates);
 
   // Months for the year; otherwise 7-day weeks ending now (the first one may start before the period).

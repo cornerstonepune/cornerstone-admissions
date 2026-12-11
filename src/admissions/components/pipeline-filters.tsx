@@ -44,12 +44,12 @@ export function PipelineFilters({
   onChange: (f: BoardFilter) => void;
   options: { campuses: string[]; grades: string[]; sources: string[] };
   /** How many leads each tag would show with the other filters as they are. */
-  counts: { all: number; stuck: number; byDays: Record<number, number> };
+  counts: { all: number; stuck: number; byDays: Record<number, number>; daycare: number };
   shown: number;
   total: number;
 }) {
   const set = <K extends keyof BoardFilter>(k: K, v: BoardFilter[K]) => onChange({ ...f, [k]: v });
-  const active = f.q.trim() !== "" || f.campus !== "" || f.grade !== "" || f.source !== "" || f.stuckOnly || f.minDays > 0;
+  const active = f.q.trim() !== "" || f.campus !== "" || f.grade !== "" || f.source !== "" || f.stuckOnly || f.minDays > 0 || f.daycare;
   return (
     <div role="search" data-block="PipelineFilters" className="flex flex-wrap items-center gap-[var(--space-1)]">
       <label className="relative w-full sm:w-56">
@@ -89,6 +89,11 @@ export function PipelineFilters({
             {a.words} <b>{counts.byDays[a.days] ?? 0}</b>
           </button>
         ))}
+      </div>
+      <div className="b-seg" role="group" aria-label="Daycare">
+        <button type="button" aria-pressed={f.daycare} title="Families who also want daycare" onClick={() => set("daycare", !f.daycare)}>
+          With daycare <b>{counts.daycare}</b>
+        </button>
       </div>
       <span className="flex items-center gap-[var(--space-1)] text-caption text-muted-foreground" aria-live="polite">
         {active ? (

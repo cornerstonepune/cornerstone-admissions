@@ -1,6 +1,6 @@
 "use client";
 
-import { GRADES, toGrade } from "@/admissions/lib/grades";
+import { GRADES, gradeLabel, splitDaycare } from "@/admissions/lib/grades";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -45,6 +45,7 @@ interface LeadDetail {
     child_name: string | null;
     child_dob: string | null;
     grade: string | null;
+    daycare?: boolean;
     area: string | null;
     campus_id: string | null;
     source_id: string | null;
@@ -180,7 +181,8 @@ export function EditForm({
   const initial: Record<string, string> = {
     child_name: lead.child_name ?? "",
     child_dob: lead.child_dob ?? "",
-    grade: toGrade(lead.grade) ?? "",
+    grade: splitDaycare(lead.grade).grade ?? "",
+    daycare: lead.daycare || splitDaycare(lead.grade).daycare ? "yes" : "no",
     campus_id: lead.campus_id ?? "",
     area: lead.area ?? "",
     source_id: lead.source_id ?? "",
@@ -233,6 +235,10 @@ export function EditForm({
         {text("child_name", "Name", { maxLength: 80 })}
         {text("child_dob", "Date of birth", { type: "date" })}
         {pick("grade", "Grade", GRADES.map((g) => ({ id: g, label: g })))}
+        <label className="flex min-h-[var(--tap)] items-center gap-2 text-label font-semibold">
+          <input type="checkbox" checked={values.daycare === "yes"} onChange={(e) => setValues((v) => ({ ...v, daycare: e.target.checked ? "yes" : "no" }))} />
+          Also wants daycare
+        </label>
         {pick("campus_id", "Campus", withCurrent(data.campuses, lead.campus_id, lead.campus))}
       </Section>
       <Section title="Parent">
@@ -501,7 +507,7 @@ function LeadPage({
             </span>
             <SheetTitle className="text-title-section">{lead.child_name ?? "Child not given yet"}</SheetTitle>
             <SheetDescription className="text-caption">
-              {[lead.grade, lead.campus?.label, lead.source?.label, contact?.name ? `Parent: ${contact.name}` : null]
+              {[gradeLabel(lead.grade), lead.daycare ? "+ Daycare" : null, lead.campus?.label, lead.source?.label, contact?.name ? `Parent: ${contact.name}` : null]
                 .filter(Boolean)
                 .join(" · ")}
               {contact ? (
@@ -732,7 +738,8 @@ function LeadPage({
                       label: "Date of birth",
                       value: lead.child_dob ? `${fullDay(lead.child_dob)} · ${age(lead.child_dob)}` : null,
                     },
-                    { label: "Grade", value: lead.grade },
+                    { label: "Grade", value: gradeLabel(lead.grade) },
+                    { label: "Daycare", value: lead.daycare ? "Yes" : "No" },
                     { label: "Campus", value: lead.campus?.label },
                   ]}
                 />

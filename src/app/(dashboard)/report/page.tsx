@@ -1,11 +1,6 @@
-import { ReportScreen } from "@/admissions/components/report";
-import { SectionTabs } from "@/admissions/components/section-tabs";
+import { redirect } from "next/navigation";
 
+// ADR 0050: the report is part of the one Insights page (/dashboard); old links land there.
 export default function ReportPage() {
-  return (
-    <>
-      <SectionTabs set="insights" />
-      <ReportScreen />
-    </>
-  );
+  redirect("/dashboard");
 }

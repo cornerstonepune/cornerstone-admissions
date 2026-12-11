@@ -20,7 +20,8 @@ type Built = ReturnType<typeof buildReport> &
   ReturnType<typeof buildBreakdowns> & { leads: number; lost: number; dormant: number; from: Date; to: Date; period: Period };
 const pct = (x: number | null) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
-export function ReportScreen() {
+/** The report. `embedded`: a section of the Insights page (ADR 0050), under its own heading with the period switch. */
+export function ReportScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { accountId } = useAuth();
   const [period, setPeriod] = useState<Period>("year");
   const [campus, setCampus] = useState("");
@@ -74,13 +75,19 @@ export function ReportScreen() {
 
   return (
     <div className="grid min-w-0 gap-[var(--space-4)]">
-      <p className="text-caption text-[var(--ink-muted)]">Report</p>
       <div className="flex flex-wrap items-end gap-[var(--space-3)]">
-        <PageHead
-          eyebrow={data ? `Leads · ${format(data.from, "d MMM")} – ${format(data.to, "d MMM yyyy")} · ${data.leads} leads` : "Leads"}
-          title="Insights"
-          purpose={data?.headline ?? "Where families drop out, which sources bring admissions, and why leads are lost."}
-        />
+        {embedded ? (
+          <div className="b-sec-h">
+            <h2>Over time</h2>
+            <span className="b-sec-why">{data?.headline ?? "Where families drop out, which sources bring admissions, and why leads are lost."}</span>
+          </div>
+        ) : (
+          <PageHead
+            eyebrow={data ? `Leads · ${format(data.from, "d MMM")} – ${format(data.to, "d MMM yyyy")} · ${data.leads} leads` : "Leads"}
+            title="Insights"
+            purpose={data?.headline ?? "Where families drop out, which sources bring admissions, and why leads are lost."}
+          />
+        )}
         <span className="grow" />
         <div role="group" aria-label="Period" className="inline-flex overflow-hidden rounded-[var(--radius-control)] border border-[var(--line-control)]">
           {(Object.keys(PERIODS) as Period[]).map((p) => (

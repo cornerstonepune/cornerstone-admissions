@@ -31,4 +31,11 @@ export function toGrade(raw: string | null | undefined): Grade | null {
 }
 
 /** How a lead's grade reads on screen: the school's word, else what was typed (so nothing is hidden). */
-export const gradeLabel = (raw: string | null | undefined) => toGrade(raw) ?? (raw?.trim() || null);
+export const gradeLabel = (raw: string | null | undefined) => splitDaycare(raw).grade ?? (raw?.trim() || null);
+
+/** A typed grade that may carry daycare ("Playgroup + Daycare"): the school's grade, and whether daycare was asked for. */
+export function splitDaycare(raw: string | null | undefined): { grade: Grade | null; daycare: boolean } {
+  const s = (raw ?? "").trim();
+  const m = /^(.*?)\s*(?:\+|&|\band\b|\bwith\b)\s*day\s*care\s*$/i.exec(s);
+  return m ? { grade: toGrade(m[1]), daycare: true } : { grade: toGrade(s), daycare: false };
+}

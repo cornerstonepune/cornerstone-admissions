@@ -79,6 +79,14 @@ describe("filterBoard", () => {
     expect(ids({ minDays: 30 })).toEqual(["c"]);
   });
 
+  it("with daycare keeps only leads that also want daycare (ADR 0049)", () => {
+    const d = [
+      { id: "y", stage_id: "s1", contact: null, lead: lead({ grade: "PG", daycare: true }) },
+      { id: "n", stage_id: "s1", contact: null, lead: lead({ grade: "PG" }) },
+    ];
+    expect(filterBoard(d, { ...NO_FILTER, daycare: true }, stuckAfter).map((x) => x.id)).toEqual(["y"]);
+  });
+
   it("reads an old grade word as the school's grade", () => {
     const old = [{ id: "j", stage_id: "s1", contact: null, lead: lead({ grade: "Jr KG" }) }];
     expect(filterBoard(old, { ...NO_FILTER, grade: "K1" }, stuckAfter).map((d) => d.id)).toEqual(["j"]);
