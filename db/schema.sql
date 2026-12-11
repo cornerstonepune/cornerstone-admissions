@@ -571,6 +571,25 @@ END $$;
 
 
 --
+-- Name: check_email_message_refs(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_email_message_refs() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+BEGIN
+  IF NEW.conversation_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.conversations c
+    WHERE c.id = NEW.conversation_id AND c.account_id = NEW.account_id AND c.contact_id = NEW.contact_id
+  ) THEN
+    RAISE EXCEPTION 'An email can only be filed in its own account, under its parent''s conversation' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: check_lead_activity_refs(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1953,6 +1972,58 @@ $$;
 
 
 --
+-- Name: link_email_sender(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.link_email_sender(p_from_email text, p_contact_id uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_email text := lower(btrim(p_from_email));
+  v_account uuid;
+  v_conv uuid;
+BEGIN
+  SELECT account_id INTO v_account FROM public.contacts WHERE id = p_contact_id;
+  IF v_account IS NULL OR NOT public.is_account_member(v_account, 'agent') THEN
+    RAISE EXCEPTION 'Not allowed' USING ERRCODE = '42501';
+  END IF;
+  IF v_email IS NULL OR v_email = '' THEN
+    RAISE EXCEPTION 'No email address' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.contacts SET email = v_email
+  WHERE id = p_contact_id AND (email IS NULL OR btrim(email) = '');
+
+  SELECT id INTO v_conv FROM public.conversations
+  WHERE account_id = v_account AND contact_id = p_contact_id ORDER BY created_at LIMIT 1;
+  IF v_conv IS NULL THEN
+    INSERT INTO public.conversations (account_id, user_id, contact_id)
+    VALUES (v_account, auth.uid(), p_contact_id)
+    ON CONFLICT DO NOTHING
+    RETURNING id INTO v_conv;
+    IF v_conv IS NULL THEN -- made a moment ago by the webhook or another click
+      SELECT id INTO v_conv FROM public.conversations
+      WHERE account_id = v_account AND contact_id = p_contact_id ORDER BY created_at LIMIT 1;
+    END IF;
+  END IF;
+
+  UPDATE public.email_messages SET conversation_id = v_conv, contact_id = p_contact_id
+  WHERE account_id = v_account AND conversation_id IS NULL AND party_email = v_email;
+
+  -- the family's thread now shows the newest email if it is newer than what it showed
+  UPDATE public.conversations c SET
+    last_message_at = e.sent_at,
+    last_message_text = e.subject,
+    last_inbound_at = CASE WHEN e.direction = 'in' THEN GREATEST(c.last_inbound_at, e.sent_at) ELSE c.last_inbound_at END
+  FROM (SELECT sent_at, subject, direction FROM public.email_messages
+        WHERE conversation_id = v_conv ORDER BY sent_at DESC LIMIT 1) e
+  WHERE c.id = v_conv AND (c.last_message_at IS NULL OR c.last_message_at < e.sent_at);
+  RETURN v_conv;
+END $$;
+
+
+--
 -- Name: list_timed_out_flow_runs(timestamp with time zone, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2545,6 +2616,7 @@ BEGIN
     UNION ALL SELECT 1 FROM lead_stage_history WHERE account_id = v_old_account_id
     UNION ALL SELECT 1 FROM lead_activity WHERE account_id = v_old_account_id
     UNION ALL SELECT 1 FROM lead_conversations WHERE account_id = v_old_account_id
+    UNION ALL SELECT 1 FROM email_messages WHERE account_id = v_old_account_id
     UNION ALL SELECT 1 FROM settings_changes WHERE account_id = v_old_account_id
     UNION ALL SELECT 1 FROM webhook_endpoints WHERE account_id = v_old_account_id
     UNION ALL SELECT 1 FROM quick_replies WHERE account_id = v_old_account_id
@@ -3589,6 +3661,43 @@ CREATE TABLE public.deals (
 
 
 --
+-- Name: email_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    conversation_id uuid,
+    contact_id uuid,
+    gmail_id text NOT NULL,
+    gmail_thread_id text NOT NULL,
+    rfc_message_id text,
+    direction text NOT NULL,
+    from_email text NOT NULL,
+    from_name text,
+    party_email text NOT NULL,
+    to_emails text[] DEFAULT '{}'::text[] NOT NULL,
+    cc_emails text[] DEFAULT '{}'::text[] NOT NULL,
+    subject text DEFAULT ''::text NOT NULL,
+    body_text text DEFAULT ''::text NOT NULL,
+    quoted_text text,
+    attachments jsonb DEFAULT '[]'::jsonb NOT NULL,
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    sent_at timestamp with time zone NOT NULL,
+    sent_by uuid,
+    read_at timestamp with time zone,
+    hidden_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT email_messages_direction_check CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text]))),
+    CONSTRAINT email_messages_from_email_check CHECK (((from_email = lower(btrim(from_email))) AND (from_email <> ''::text))),
+    CONSTRAINT email_messages_gmail_id_check CHECK ((btrim(gmail_id) <> ''::text)),
+    CONSTRAINT email_messages_gmail_thread_id_check CHECK ((btrim(gmail_thread_id) <> ''::text)),
+    CONSTRAINT email_messages_linked_together CHECK (((conversation_id IS NULL) = (contact_id IS NULL))),
+    CONSTRAINT email_messages_party_email_check CHECK (((party_email = lower(btrim(party_email))) AND (party_email <> ''::text)))
+);
+
+
+--
 -- Name: flow_nodes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4320,6 +4429,22 @@ ALTER TABLE ONLY public.deals
 
 
 --
+-- Name: email_messages email_messages_account_id_gmail_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_account_id_gmail_id_key UNIQUE (account_id, gmail_id);
+
+
+--
+-- Name: email_messages email_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: flow_nodes flow_nodes_flow_id_node_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4622,6 +4747,34 @@ CREATE INDEX api_keys_account_id_idx ON public.api_keys USING btree (account_id)
 --
 
 CREATE INDEX api_keys_key_hash_idx ON public.api_keys USING btree (key_hash);
+
+
+--
+-- Name: email_messages_contact_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_messages_contact_idx ON public.email_messages USING btree (contact_id, sent_at DESC) WHERE (contact_id IS NOT NULL);
+
+
+--
+-- Name: email_messages_conversation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_messages_conversation_idx ON public.email_messages USING btree (conversation_id, sent_at) WHERE (conversation_id IS NOT NULL);
+
+
+--
+-- Name: email_messages_newest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_messages_newest_idx ON public.email_messages USING btree (account_id, sent_at DESC);
+
+
+--
+-- Name: email_messages_unlinked_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_messages_unlinked_idx ON public.email_messages USING btree (account_id, party_email) WHERE (conversation_id IS NULL);
 
 
 --
@@ -5297,6 +5450,13 @@ CREATE TRIGGER deals_sync_lead_contact AFTER UPDATE OF contact_id, account_id ON
 
 
 --
+-- Name: email_messages email_messages_check_refs; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_messages_check_refs BEFORE INSERT OR UPDATE OF conversation_id, contact_id, account_id ON public.email_messages FOR EACH ROW EXECUTE FUNCTION public.check_email_message_refs();
+
+
+--
 -- Name: accounts enforce_account_identity_columns; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -5944,6 +6104,38 @@ ALTER TABLE ONLY public.deals
 
 ALTER TABLE ONLY public.deals
     ADD CONSTRAINT deals_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: email_messages email_messages_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: email_messages email_messages_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: email_messages email_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE SET NULL;
+
+
+--
+-- Name: email_messages email_messages_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_messages
+    ADD CONSTRAINT email_messages_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
@@ -7042,6 +7234,26 @@ CREATE POLICY deals_select ON public.deals FOR SELECT USING (public.is_account_m
 --
 
 CREATE POLICY deals_update ON public.deals FOR UPDATE USING (public.is_account_member(account_id, 'agent'::public.account_role_enum));
+
+
+--
+-- Name: email_messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_messages email_messages_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY email_messages_select ON public.email_messages FOR SELECT TO authenticated USING (public.is_account_member(account_id));
+
+
+--
+-- Name: email_messages email_messages_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY email_messages_update ON public.email_messages FOR UPDATE TO authenticated USING (public.is_account_member(account_id, 'agent'::public.account_role_enum)) WITH CHECK (public.is_account_member(account_id, 'agent'::public.account_role_enum));
 
 
 --

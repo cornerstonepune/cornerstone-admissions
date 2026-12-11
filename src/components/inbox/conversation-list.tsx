@@ -11,7 +11,7 @@ import {
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X } from "lucide-react";
+import { Search, ChevronDown, X, Mail } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
@@ -38,6 +38,10 @@ interface ConversationListProps {
    */
   resyncToken?: number;
   initialFilter?: InboxFilter;
+  /** Admissions (ADR 0054): only these conversations (the Email filter tag). */
+  onlyIds?: Set<string> | null;
+  /** Admissions (ADR 0054): each family's newest email time, so a row whose last word was an email shows the mail mark. */
+  emailAt?: Map<string, string>;
 }
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
@@ -54,6 +58,8 @@ export function ConversationList({
   onConversationsLoaded,
   resyncToken = 0,
   initialFilter = "all",
+  onlyIds = null,
+  emailAt,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
   
@@ -171,6 +177,7 @@ export function ConversationList({
 
   const filtered = useMemo(() => {
     let result = applyInboxFilter(conversations, filter, now);
+    if (onlyIds) result = result.filter((c) => onlyIds.has(c.id));
 
     // Contact-based filters (tags via OR logic, exact company match).
     if (selectedTagIds.length > 0 || selectedCompany !== null) {
@@ -193,7 +200,7 @@ export function ConversationList({
     }
 
     return result;
-  }, [conversations, filter, now, search, selectedTagIds, selectedCompany]);
+  }, [conversations, filter, now, search, selectedTagIds, selectedCompany, onlyIds]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -417,6 +424,7 @@ export function ConversationList({
                 key={conv.id}
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
+                lastWasEmail={isLastEmail(conv, emailAt)}
                 onSelect={handleSelect}
                 t={t}
               />
@@ -428,9 +436,16 @@ export function ConversationList({
   );
 }
 
+/** The row's last word was an email: its newest email is at (or after) the conversation's last message. */
+function isLastEmail(c: Conversation, emailAt?: Map<string, string>): boolean {
+  const at = emailAt?.get(c.id);
+  return Boolean(at && (!c.last_message_at || Date.parse(at) >= Date.parse(c.last_message_at) - 1000));
+}
+
 interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
+  lastWasEmail?: boolean;
   onSelect: (conversation: Conversation) => void;
   t: ReturnType<typeof useTranslations>;
 }
@@ -438,6 +453,7 @@ interface ConversationItemProps {
 function ConversationItem({
   conversation,
   isActive,
+  lastWasEmail = false,
   onSelect,
   t,
 }: ConversationItemProps) {
@@ -488,8 +504,12 @@ function ConversationItem({
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground">
-            {conversation.last_message_text || t("noMessagesYet")}
+          {/* Never cut (Nimish, 11 Dec): the last message wraps. A mail mark when it was an email (ADR 0054). */}
+          <p className="flex min-w-0 items-baseline gap-1 break-words text-xs text-muted-foreground">
+            {lastWasEmail ? (
+              <Mail aria-label="Email" className="relative top-0.5 h-3 w-3 shrink-0 text-[var(--kind-objective)]" />
+            ) : null}
+            <span className="min-w-0">{conversation.last_message_text || t("noMessagesYet")}</span>
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (

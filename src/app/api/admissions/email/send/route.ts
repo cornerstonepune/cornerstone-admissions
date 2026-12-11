@@ -1,0 +1,144 @@
+// POST /api/admissions/email/send — a staff member's email to one parent, from admissions@ (ADR 0054). Agent and up.
+// { conversation_id, text, reply_to_id?, subject? } for a family, or { reply_to_id, text } for a "Not linked" email.
+// Goes to exactly one address: the parent's (the email replied to, else the family's address on file). Never bulk.
+// The caller's own RLS reads every row first, so nobody sends from another account's thread.
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+
+import { requireRole, toErrorResponse, type AccountContext } from "@/lib/auth/account";
+import { supabaseAdmin } from "@/lib/automations/admin-client";
+import { isUuid } from "@/lib/api/v1/pagination";
+import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
+import { replySubject } from "@/admissions/lib/email-parse";
+import { bumpConversation } from "@/admissions/lib/email-sync";
+import { buildRaw, Gmail, mailboxConfig } from "@/admissions/lib/gmail";
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const EMAIL_SELECT =
+  "id, account_id, conversation_id, contact_id, gmail_thread_id, rfc_message_id, party_email, from_name, direction, subject";
+
+export async function POST(request: Request) {
+  let ctx: AccountContext;
+  try {
+    ctx = await requireRole("agent");
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+  const limit = checkRateLimit(`admissions-email-send:${ctx.userId}`, RATE_LIMITS.adminAction);
+  if (!limit.success) return rateLimitResponse(limit);
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const text = str(body?.text);
+  const conversationId = str(body?.conversation_id) || null;
+  const replyToId = str(body?.reply_to_id) || null;
+  if (!text) return bad("Write the email first.");
+  if (text.length > 20_000) return bad("That email is too long.");
+  if (conversationId && !isUuid(conversationId)) return bad("Not a valid id");
+  if (replyToId && !isUuid(replyToId)) return bad("Not a valid id");
+  if (!conversationId && !replyToId) return bad("Pick who to email.");
+
+  const cfg = mailboxConfig();
+  if (!cfg) return bad("Email isn't set up yet: the admissions mailbox isn't connected.", 503);
+
+  try {
+    const db = ctx.supabase;
+    // What we reply to: the one asked for, else the family's latest email from them.
+    let target: Record<string, string | null> | null = null;
+    if (replyToId) {
+      const { data, error } = await db.from("email_messages").select(EMAIL_SELECT).eq("id", replyToId).maybeSingle();
+      if (error) return bad(error.message, 500);
+      if (!data || data.account_id !== ctx.accountId) return bad("No such email", 404);
+      if (conversationId && data.conversation_id !== conversationId) return bad("That email is another family's.", 409);
+      target = data as Record<string, string | null>;
+    } else {
+      const { data, error } = await db
+        .from("email_messages")
+        .select(EMAIL_SELECT)
+        .eq("conversation_id", conversationId!)
+        .eq("account_id", ctx.accountId)
+        .order("sent_at", { ascending: false })
+        .limit(1);
+      if (error) return bad(error.message, 500);
+      target = (data?.[0] as Record<string, string | null> | undefined) ?? null;
+    }
+
+    let to: string;
+    let toName: string | null = null;
+    let subject: string;
+    let contactId: string | null;
+    let convId: string | null;
+    if (target) {
+      to = target.party_email!;
+      toName = target.direction === "in" ? target.from_name : null;
+      subject = replySubject(target.subject ?? "");
+      contactId = target.contact_id;
+      convId = target.conversation_id;
+    } else {
+      // a family who has never emailed: their address on file, and a subject from staff
+      const { data: conv, error } = await db
+        .from("conversations")
+        .select("id, contact:contacts(id, name, email)")
+        .eq("id", conversationId!)
+        .eq("account_id", ctx.accountId)
+        .maybeSingle();
+      if (error) return bad(error.message, 500);
+      const contact = (conv?.contact ?? null) as unknown as { id: string; name: string | null; email: string | null } | null;
+      if (!conv || !contact) return bad("No such family", 404);
+      if (!contact.email?.trim()) return bad("This family has no email address. Add it on the family page first.", 422);
+      subject = str(body?.subject);
+      if (!subject) return bad("Add a subject.");
+      to = contact.email.trim().toLowerCase();
+      toName = contact.name;
+      contactId = contact.id;
+      convId = conv.id as string;
+    }
+    if (to === cfg.mailbox) return bad("That's the school's own address.", 422);
+
+    const domain = cfg.mailbox.split("@")[1];
+    const messageId = `<${randomUUID()}@${domain}>`;
+    const raw = buildRaw({
+      from: { email: cfg.mailbox, name: cfg.fromName },
+      to: [{ email: to, name: toName }],
+      subject: subject.slice(0, 300),
+      text,
+      inReplyTo: target?.rfc_message_id ?? null,
+      messageId,
+    });
+    const gmail = await Gmail.connect(cfg);
+    const sent = await gmail.send(raw, target?.gmail_thread_id ?? null);
+
+    // Stored at once (the cron would find it in Sent, but the thread should show it now). Service role: staff never
+    // insert mail rows themselves; the account and ids come from rows the caller could read above.
+    const now = new Date().toISOString();
+    const row = {
+      account_id: ctx.accountId,
+      conversation_id: convId,
+      contact_id: contactId,
+      gmail_id: sent.id,
+      gmail_thread_id: sent.threadId,
+      rfc_message_id: messageId,
+      direction: "out",
+      from_email: cfg.mailbox,
+      from_name: cfg.fromName,
+      party_email: to,
+      to_emails: [to],
+      subject: subject.slice(0, 300),
+      body_text: text,
+      sent_at: now,
+      sent_by: ctx.userId,
+      read_at: now,
+    };
+    const admin = supabaseAdmin();
+    const { data: stored, error: se } = await admin.from("email_messages").insert(row).select("*").maybeSingle();
+    if (se && se.code !== "23505") console.error("[email] sent but not stored", sent.id, se.message); // the cron stores it
+    if (convId) await bumpConversation(admin, convId, { direction: "out", subject: row.subject, sent_at: now, unread: false });
+    return NextResponse.json({ email: stored ?? row }, { status: 201 });
+  } catch (err) {
+    if (err instanceof Error && /^Gmail|Google sign-in/.test(err.message)) {
+      console.error("[email] send failed:", err.message);
+      return bad("Gmail didn't take the email. Nothing was sent; try again.", 502);
+    }
+    return toErrorResponse(err);
+  }
+}

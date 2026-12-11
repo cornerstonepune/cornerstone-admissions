@@ -5,7 +5,7 @@
 // instead of making a second one, and only make our own when Cal.com's isn't there (a booking from before Cal.com
 // moved to admissions@). Cal.com removes its own events; we remove only ours.
 // Auth: a Google service account with domain-wide delegation, acting as the calendar's user (scope calendar.events).
-import { createSign } from "node:crypto";
+import { delegatedToken } from "./google-auth";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -48,28 +48,8 @@ export function calendarConfig(env: NodeJS.ProcessEnv = process.env): CalendarCo
 type Fetch = typeof fetch;
 
 export async function accessToken(cfg: CalendarConfig, fetchImpl: Fetch = fetch, now = Date.now()): Promise<string> {
-  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const iat = Math.floor(now / 1000);
-  const unsigned = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
-    iss: cfg.clientEmail,
-    sub: cfg.calendarId, // act as the calendar's own user (domain-wide delegation)
-    scope: SCOPE,
-    aud: "https://oauth2.googleapis.com/token",
-    iat,
-    exp: iat + 3600,
-  })}`;
-  const signature = createSign("RSA-SHA256").update(unsigned).sign(cfg.privateKey, "base64url");
-  const res = await fetchImpl("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${unsigned}.${signature}`,
-    }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { access_token?: string; error_description?: string; error?: string };
-  if (!res.ok || !body.access_token) throw new Error(`Google sign-in failed: ${body.error_description ?? body.error ?? res.status}`);
-  return body.access_token;
+  // act as the calendar's own user (domain-wide delegation)
+  return delegatedToken(cfg, cfg.calendarId, SCOPE, fetchImpl, now);
 }
 
 export interface SyncVisit {
