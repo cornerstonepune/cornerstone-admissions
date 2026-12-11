@@ -13,6 +13,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
   Import typed as upload.
 - Live baseline (console probe, 1440, 11 Dec 07:30 UTC): today 10, calendar 11, inbox 10, pipelines 10, contacts 10,
   notifications 10, report 10, dashboard 9, admissions-settings 11, flows 12, automations 11, settings 10, quick-add 12.
+- ADR 0050 (PR 138): start a chat from the portal, Inbox names chats "Parent (Child)". ADR 0051 (phone alerts): manifest,
+  public/sw.js, push_subscriptions (migration 131), webhook alert; set-up in docs/phone-alerts-setup.md.
 ## Next step
 1. Merge on green, measure on live, then convert the rest page by page to 12/12 at 1440 and 390.
 2. 390 runs need same-origin framing (X-Frame-Options DENY today) or a phone; decide in the next PR.
