@@ -6,6 +6,8 @@ import { NextResponse } from "next/server";
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { isUuid } from "@/lib/api/v1/pagination";
 import { Gmail, mailboxConfig } from "@/admissions/lib/gmail";
+import { mailboxAccount } from "@/admissions/lib/email-sync";
+import { supabaseAdmin } from "@/lib/automations/admin-client";
 
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
@@ -16,6 +18,8 @@ export async function GET(request: Request) {
   if (!cfg) return NextResponse.json({ error: "Email isn't set up yet" }, { status: 503 });
   try {
     const { supabase, accountId } = await requireRole("viewer");
+    const owner = await mailboxAccount(supabaseAdmin(), process.env);
+    if (!owner || owner.id !== accountId) return NextResponse.json({ error: "Not this account's mailbox" }, { status: 403 });
     const { data, error } = await supabase
       .from("email_messages")
       .select("gmail_id, attachments")

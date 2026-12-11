@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { isUuid } from "@/lib/api/v1/pagination";
+import { isOneAddress } from "@/admissions/lib/gmail";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   const party = typeof body?.party_email === "string" ? body.party_email.trim().toLowerCase() : "";
   let contactId = typeof body?.contact_id === "string" ? body.contact_id : "";
   const leadId = typeof body?.lead_id === "string" ? body.lead_id : "";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(party)) return bad("Not an email address");
+  if (!isOneAddress(party)) return bad("Not an email address");
   if (contactId && !isUuid(contactId)) return bad("Not a valid id");
   if (leadId && !isUuid(leadId)) return bad("Not a valid id");
   if (!contactId && !leadId) return bad("Pick a family");

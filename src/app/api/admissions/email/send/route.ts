@@ -10,8 +10,8 @@ import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { isUuid } from "@/lib/api/v1/pagination";
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
 import { replySubject } from "@/admissions/lib/email-parse";
-import { bumpConversation } from "@/admissions/lib/email-sync";
-import { buildRaw, Gmail, mailboxConfig } from "@/admissions/lib/gmail";
+import { bumpConversation, mailboxAccount } from "@/admissions/lib/email-sync";
+import { buildRaw, Gmail, isOneAddress, mailboxConfig } from "@/admissions/lib/gmail";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -42,6 +42,9 @@ export async function POST(request: Request) {
   if (!cfg) return bad("Email isn't set up yet: the admissions mailbox isn't connected.", 503);
 
   try {
+    // only the account the mailbox belongs to sends from it
+    const owner = await mailboxAccount(supabaseAdmin(), process.env);
+    if (!owner || owner.id !== ctx.accountId) return bad("This account can't send from the admissions mailbox.", 403);
     const db = ctx.supabase;
     // What we reply to: the one asked for, else the family's latest email from them.
     let target: Record<string, string | null> | null = null;
@@ -93,6 +96,7 @@ export async function POST(request: Request) {
       contactId = contact.id;
       convId = conv.id as string;
     }
+    if (!isOneAddress(to)) return bad("The family's email address isn't one valid address. Fix it on the family page.", 422);
     if (to === cfg.mailbox) return bad("That's the school's own address.", 422);
 
     const domain = cfg.mailbox.split("@")[1];

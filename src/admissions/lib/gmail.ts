@@ -23,6 +23,9 @@ export function mailboxConfig(env: NodeJS.ProcessEnv = process.env): MailboxConf
   return { ...sa, mailbox, fromName: env.ADMISSIONS_MAILBOX_NAME?.trim() || "Cornerstone Admissions" };
 }
 
+/** One plain address and nothing else: no list, no name, no spaces (so a send is always to one person). */
+export const isOneAddress = (s: string) => /^[^\s@<>",;:()[\]\\]+@[^\s@<>",;:()[\]\\]+\.[^\s@<>",;:()[\]\\]+$/.test(s);
+
 export class Gmail {
   constructor(
     private token: string,
@@ -119,7 +122,7 @@ export function buildRaw(m: OutgoingEmail): string {
     `To: ${m.to.map((t) => addr(t.email, t.name)).join(", ")}`,
     `Subject: ${encodeHeader(m.subject)}`,
     `Message-ID: ${m.messageId}`,
-    m.inReplyTo ? `In-Reply-To: ${m.inReplyTo}` : null,
+    m.inReplyTo ? `In-Reply-To: ${m.inReplyTo.replace(/[\r\n]+/g, " ")}` : null,
     m.inReplyTo ? `References: ${[m.references, m.inReplyTo].filter(Boolean).join(" ").replace(/[\r\n]+/g, " ")}` : null,
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",

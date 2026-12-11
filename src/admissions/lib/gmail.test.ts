@@ -1,6 +1,6 @@
 // ADR 0054 · The admissions mailbox: set-up shared with the calendar, and the email we send is to one parent, threaded.
 import { describe, expect, it } from "vitest";
-import { buildRaw, encodeHeader, mailboxConfig } from "./gmail";
+import { buildRaw, encodeHeader, isOneAddress, mailboxConfig } from "./gmail";
 
 const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
 const SA = JSON.stringify({ client_email: "admissions-calendar@p.iam.gserviceaccount.com", private_key: "KEY" });
@@ -43,4 +43,10 @@ describe("buildRaw", () => {
   it("can't be made to add a header through a name or subject", () => {
     expect(encodeHeader("Hi\r\nBcc: evil@x.in")).toBe("Hi Bcc: evil@x.in");
   });
+});
+
+it("isOneAddress accepts one address and nothing more", () => {
+  expect(isOneAddress("priya@gmail.com")).toBe(true);
+  for (const bad of ["a@x.com, b@y.com", "a@x.com b@y.com", "A <a@x.com>", "a,b@x.com", "no-at.example.com", "a@x.com\nBcc: c@d.in"])
+    expect(isOneAddress(bad)).toBe(false);
 });

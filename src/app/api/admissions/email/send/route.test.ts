@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeDb } from "@/lib/flows/fake-db.test-helper";
 
-const h = vi.hoisted(() => ({ requireRole: vi.fn(), send: vi.fn(), inserts: [] as Record<string, unknown>[], cfg: null as unknown }));
+const h = vi.hoisted(() => ({ owner: { id: "a1", owner: "o1" } as { id: string; owner: string } | null, requireRole: vi.fn(), send: vi.fn(), inserts: [] as Record<string, unknown>[], cfg: null as unknown }));
 vi.mock("@/lib/auth/account", () => ({ requireRole: h.requireRole, toErrorResponse: vi.fn(() => new Response(null, { status: 500 })) }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ success: true }), rateLimitResponse: vi.fn(), RATE_LIMITS: { adminAction: {} } }));
 vi.mock("@/lib/automations/admin-client", () => ({
@@ -17,7 +17,7 @@ vi.mock("@/lib/automations/admin-client", () => ({
     }),
   }),
 }));
-vi.mock("@/admissions/lib/email-sync", () => ({ bumpConversation: vi.fn() }));
+vi.mock("@/admissions/lib/email-sync", () => ({ bumpConversation: vi.fn(), mailboxAccount: async () => h.owner }));
 vi.mock("@/admissions/lib/gmail", async (orig) => ({
   ...(await orig<typeof import("@/admissions/lib/gmail")>()),
   mailboxConfig: () => h.cfg,
@@ -47,6 +47,7 @@ const email = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   h.cfg = CFG;
+  h.owner = { id: "a1", owner: "o1" };
   h.inserts.length = 0;
   h.send.mockReset().mockResolvedValue({ id: "sent-1", threadId: "thread-9" });
   h.requireRole.mockReset();
@@ -82,6 +83,20 @@ describe("POST /api/admissions/email/send", () => {
     expect((await post({ reply_to_id: E, text: "Hi" })).status).toBe(404);
     h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email({ conversation_id: "x" })] }), accountId: "a1", userId: "u1" });
     expect((await post({ conversation_id: C, reply_to_id: E, text: "Hi" })).status).toBe(409);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that doesn't own the mailbox", async () => {
+    h.owner = { id: "other", owner: "o2" };
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    expect((await post({ conversation_id: C, reply_to_id: E, text: "Hi" })).status).toBe(403);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("never sends to a list hidden in the family's address", async () => {
+    const conv = { id: C, account_id: "a1", contact: { id: "p1", name: "P", email: "a@x.com, b@y.com" } };
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv] }), accountId: "a1", userId: "u1" });
+    expect((await post({ conversation_id: C, subject: "Hello", text: "Hi" })).status).toBe(422);
     expect(h.send).not.toHaveBeenCalled();
   });
 });

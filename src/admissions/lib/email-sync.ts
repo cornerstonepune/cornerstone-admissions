@@ -28,7 +28,7 @@ export interface EmailRun {
 }
 
 /** The account the mailbox belongs to: ADMISSIONS_ACCOUNT_ID, else the only account there is. */
-async function mailboxAccount(db: Db, env: NodeJS.ProcessEnv): Promise<{ id: string; owner: string } | null> {
+export async function mailboxAccount(db: Db, env: NodeJS.ProcessEnv): Promise<{ id: string; owner: string } | null> {
   const want = env.ADMISSIONS_ACCOUNT_ID?.trim();
   const q = db.from("accounts").select("id, owner_user_id").limit(2);
   const { data, error } = want ? await q.eq("id", want) : await q;
