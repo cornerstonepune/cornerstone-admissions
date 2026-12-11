@@ -3151,6 +3151,25 @@ $$;
 
 
 --
+-- Name: visits_keep_gcal(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.visits_keep_gcal() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    NEW.gcal_event_id := OLD.gcal_event_id;
+    NEW.gcal_owner := OLD.gcal_owner;
+    NEW.gcal_synced_status := OLD.gcal_synced_status;
+    NEW.gcal_error := OLD.gcal_error;
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: visits_set_created_by(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3160,6 +3179,12 @@ CREATE FUNCTION public.visits_set_created_by() RETURNS trigger
     AS $$
 BEGIN
   NEW.created_by := auth.uid();
+  IF current_user IN ('authenticated', 'anon') THEN
+    NEW.gcal_event_id := NULL;
+    NEW.gcal_owner := NULL;
+    NEW.gcal_synced_status := NULL;
+    NEW.gcal_error := NULL;
+  END IF;
   RETURN NEW;
 END $$;
 
@@ -3737,7 +3762,12 @@ CREATE TABLE public.visits (
     kind text DEFAULT 'campus'::text NOT NULL,
     meeting_url text,
     created_by uuid,
+    gcal_event_id text,
+    gcal_owner text,
+    gcal_synced_status text,
+    gcal_error text,
     CONSTRAINT visits_cal_booking_id_check CHECK ((btrim(cal_booking_id) <> ''::text)),
+    CONSTRAINT visits_gcal_owner_check CHECK (((gcal_owner IS NULL) OR (gcal_owner = ANY (ARRAY['ours'::text, 'calcom'::text])))),
     CONSTRAINT visits_kind_check CHECK ((kind = ANY (ARRAY['campus'::text, 'virtual'::text, 'phone'::text]))),
     CONSTRAINT visits_meeting_url_check CHECK (((meeting_url IS NULL) OR ((kind = 'virtual'::text) AND (length(meeting_url) <= 500) AND (meeting_url ~ '^https://[^[:space:]]+$'::text))))
 );
@@ -5468,6 +5498,13 @@ CREATE TRIGGER update_visits_updated_at BEFORE UPDATE ON public.visits FOR EACH 
 --
 
 CREATE TRIGGER visits_check_refs BEFORE INSERT OR UPDATE ON public.visits FOR EACH ROW EXECUTE FUNCTION public.check_visit_refs();
+
+
+--
+-- Name: visits visits_keep_gcal; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER visits_keep_gcal BEFORE UPDATE ON public.visits FOR EACH ROW EXECUTE FUNCTION public.visits_keep_gcal();
 
 
 --
