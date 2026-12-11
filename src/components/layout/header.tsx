@@ -39,7 +39,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           {accountRole ? ` · ${accountRole}` : null}
         </span>
       ) : null}
-      <button type="button" onClick={signOut} className={BAR_BUTTON}>
+      <button type="button" onClick={signOut} className={`${BAR_BUTTON} whitespace-nowrap`}>
         <Icon name="sign-out" />
         Sign out
       </button>

@@ -56,6 +56,8 @@
 
   /* ── Stat pills: one compact row; the space goes to tables ── */
   .b-stats { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
+  /* phone: the pills stay one row you swipe, never a stack that fills the screen */
+  @media (max-width: 700px) { .b-stats { flex-wrap: nowrap; overflow-x: auto; } .b-stats > li { flex-shrink: 0; } }
   .b-stat {
     display: inline-flex; align-items: baseline; gap: var(--space-1); min-height: calc(var(--tap) - var(--space-1));
     padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control);
@@ -157,4 +159,7 @@ table.grid { display: table; }
   table.grid.list td { display: flex; }
   table.grid.list td:first-child, table.grid.list td.state, table.grid.list td.b-lane-empty { display: block; }
   table.grid.list td.act:not(:has(a, button)) { display: none; }
+  /* a card drops a cell that has nothing to say, and long words take the card's full width */
+  table.grid.list td[data-empty] { display: none; }
+  table.grid.list td.wrap { grid-column: 1 / -1; }
 }

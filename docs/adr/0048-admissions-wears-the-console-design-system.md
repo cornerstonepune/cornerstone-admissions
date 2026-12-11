@@ -31,3 +31,13 @@ looked like two products.
   `design/platform/` stays as the frozen 25 Nov reference and is not the source any more.
 - The two apps can drift again. When the console changes its kit, a session copies the new values here with an ADR.
 - The tests that pinned Source Serif/Sans now pin Inter/Geist.
+
+## Addendum, 11 Dec (after Nimish's review of live /dashboard)
+- The menu is a steady labelled rail beside the page from 701 px (supersedes ADR 0045's hover strip, which slid over
+  the page and cut titles). The logo is the colour lockup at a readable size.
+- His summary rule applies to the dashboard: no stat boxes in rows, no side-by-side tables. One compact pill row only
+  for figures that are not a filter (as console /fees does); every list is ONE full-width table with filter tags and
+  counts. The campus split is a table, not cards.
+- Colour sits on the status chip only, graded: amber when waiting, red from 2 days (48 h). Rows are never tinted.
+- One fact per column: the child's grade is its own column with the stage chip; the parent is the second line.
+- Phone cards drop empty cells, and long text takes the card's full width.

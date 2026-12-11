@@ -12,13 +12,12 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "./link";
 import { LeadPanel } from "./lead-panel";
 import { PageHead } from "./page-head";
-import { StatusChip, StatusNote } from "./parts";
+import { GradeChip, StatusChip, type Tone } from "./parts";
 import { Bars, CARD, Columns, Funnel, Section, Skeleton, Tiles } from "./charts";
-import { buildDashboard, dashboardWindow, type Dashboard, type DashInput } from "@/admissions/lib/dashboard";
+import { buildDashboard, dashboardWindow, type AttentionRow, type Dashboard, type DashInput } from "@/admissions/lib/dashboard";
 import { familyOf } from "@/admissions/lib/today";
 
 const SHOWN = 8;
-const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--space-7)*4)),1fr))] items-start gap-[var(--space-4)]";
 
 export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
   const { accountId } = useAuth();
@@ -51,10 +50,20 @@ export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
         .gte("starts_at", iso(w.weekAgo))
         .lt("starts_at", iso(w.nextWeek)),
       supabase.from("lead_activity").select("assigned_to, done_at").eq("account_id", accountId).eq("kind", "call_task").gte("done_at", iso(w.twoWeeksAgo)),
-      supabase.from("lead_stage_history").select("moved_by, entered_at").eq("account_id", accountId).not("moved_by", "is", null).gte("entered_at", iso(w.weekAgo)),
+      supabase
+        .from("lead_stage_history")
+        .select("moved_by, entered_at")
+        .eq("account_id", accountId)
+        .not("moved_by", "is", null)
+        .gte("entered_at", iso(w.weekAgo)),
       supabase.from("profiles").select("user_id, full_name").eq("account_id", accountId),
       supabase.from("admissions_settings").select("id, label").eq("account_id", accountId).eq("kind", "campus"),
-      supabase.rpc("admissions_report", { p_account_id: accountId, p_from: iso(w.funnelFrom), p_to: iso(now), p_campus_id: null }),
+      supabase.rpc("admissions_report", {
+        p_account_id: accountId,
+        p_from: iso(w.funnelFrom),
+        p_to: iso(now),
+        p_campus_id: null,
+      }),
     ]);
     const queries = [leads, visits, calls, moves, members, campuses, funnel];
     if (!today || queries.some((q) => q.error)) {
@@ -124,86 +133,152 @@ function Family({ name, onOpen }: { name: string; onOpen: () => void }) {
   );
 }
 
+const FILTER_STATS = new Set(["Visits next 7 days", "Stuck"]);
+
+type Filter = "all" | AttentionRow["kind"] | "visit";
+const FILTERS: readonly { id: Filter; words: string }[] = [
+  { id: "all", words: "All" },
+  { id: "waiting", words: "Waiting on us" },
+  { id: "stuck", words: "Stuck" },
+  { id: "unmarked", words: "Visit not marked" },
+  { id: "visit", words: "Visit next 7 days" },
+];
+
+/** "Aarav (Nursery)" -> child and grade, so the grade gets its own column and stage chip (one fact per column). */
+const split = (family: string) => {
+  const m = /^(.*) \(([^()]+)\)$/.exec(family);
+  return m ? { child: m[1], grade: m[2] } : { child: family, grade: "" };
+};
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const RANK: Record<Tone, number> = { late: 0, wait: 1, quiet: 2, ok: 3 };
+
+/** One row per family to act on or expecting a visit: the attention list and the coming visits in one table, red first. */
+type FamilyRow = {
+  key: string;
+  leadId: string;
+  family: string;
+  kind: Filter;
+  chip?: string;
+  tone?: Tone;
+  why: string;
+  parent?: string;
+  visit?: string;
+  campus?: string;
+};
+
+function familyRows(d: Dashboard): FamilyRow[] {
+  const visitOf = new Map(d.upcoming.map((v) => [v.lead_id, v]));
+  const rows: FamilyRow[] = d.attention.map((a) => {
+    const v = visitOf.get(a.leadId);
+    return {
+      key: a.key,
+      leadId: a.leadId,
+      family: a.family,
+      kind: a.kind,
+      chip: a.chip,
+      tone: a.tone,
+      why: a.why,
+      parent: a.parent,
+      visit: v?.starts_at,
+      campus: v?.campus?.label,
+    };
+  });
+  const listed = new Set(rows.map((r) => r.leadId));
+  for (const v of d.upcoming)
+    if (!listed.has(v.lead_id))
+      rows.push({
+        key: `u-${v.id}`,
+        leadId: v.lead_id,
+        family: familyOf(v.lead),
+        kind: "visit",
+        tone: "ok",
+        chip: "Visit booked",
+        why: "Coming for a visit",
+        visit: v.starts_at,
+        campus: v.campus?.label,
+      });
+  return rows.sort((a, b) => RANK[a.tone ?? "ok"] - RANK[b.tone ?? "ok"]);
+}
+
 function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void }) {
-  const more = d.attention.length - SHOWN;
+  const [filter, setFilter] = useState<Filter>("all");
+  const rows = familyRows(d);
+  const count = (f: Filter) => (f === "all" ? rows.length : f === "visit" ? rows.filter((r) => r.visit).length : rows.filter((r) => r.kind === f).length);
+  const shown = rows.filter((r) => filter === "all" || (filter === "visit" ? r.visit : r.kind === filter));
   return (
     <>
-      <Tiles stats={d.stats} />
+      {/* Figures that are not already a filter below (Stuck and Visits next 7 days are), as one compact row (console /fees). */}
+      <Tiles stats={d.stats.filter((s) => !FILTER_STATS.has(s.label))} />
 
-      <div className={GRID}>
-        <Section
-          title="Needs attention"
-          meta={`${d.attention.length} · waiting on a call first`}
-          take={d.attention.length ? `${d.attention.length} to act on. The red ones are families waiting on us.` : "Nothing needs attention: no family waiting, nothing stuck."}
-        >
-          {d.attention.length > 0 && (
-            <div className="data-table">
-              <table aria-label="Needs attention" className="grid list">
-                <thead>
-                  <tr>
-                    <th scope="col">Family</th>
-                    <th scope="col">Why</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.attention.slice(0, SHOWN).map((a) => (
-                    <tr key={a.key}>
+      <section className="b-sec" aria-labelledby="families-h">
+        <div className="b-sec-h">
+          <h2 id="families-h">Families to act on</h2>
+          <span className="b-sec-n">{rows.length}</span>
+          <span className="b-sec-why">Red has waited 2 days or more. Pick a family to open its card.</span>
+        </div>
+        <div className="mb-[var(--space-2)] flex flex-wrap items-center gap-[var(--space-2)]">
+          <div className="b-seg" role="group" aria-label="Show">
+            {FILTERS.filter((f) => f.id === "all" || count(f.id) > 0).map((f) => (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.words} <b>{count(f.id)}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+        {shown.length ? (
+          <div className="data-table">
+            <table aria-label="Families to act on" className="list grid">
+              <thead>
+                <tr>
+                  <th scope="col">Child</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Why</th>
+                  <th scope="col">Visit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.slice(0, SHOWN * 3).map((r) => {
+                  const { child, grade } = split(r.family);
+                  return (
+                    <tr key={r.key}>
                       <td>
-                        <Family name={a.family} onOpen={() => onOpen(a.leadId)} />
+                        <div>
+                          <div>
+                            <Family name={child} onOpen={() => onOpen(r.leadId)} />
+                          </div>
+                          {r.parent ? <div className="text-meta font-normal text-[var(--ink-muted)]">{r.parent}</div> : null}
+                        </div>
+                      </td>
+                      <td data-label="Grade">{grade ? <GradeChip grade={grade} /> : "—"}</td>
+                      <td data-label="State" className="state">
+                        {r.chip && r.tone ? <StatusChip tone={r.tone}>{r.chip}</StatusChip> : null}
                       </td>
                       <td data-label="Why" className="wrap">
-                        <StatusNote tone={a.tone}>{a.words}</StatusNote>
+                        {upper(r.why)}
+                      </td>
+                      <td data-label="Visit" className="date" data-empty={r.visit ? undefined : ""}>
+                        {r.visit ? `${format(new Date(r.visit), "EEE d MMM, HH:mm")}${r.campus ? ` · ${r.campus}` : ""}` : "—"}
                       </td>
                     </tr>
-                  ))}
-                  {more > 0 && (
-                    <tr>
-                      <td colSpan={2} className="b-lane-empty">
-                        <Link href="/today" className="text-[var(--link)]">
-                          {more} more on Today
-                        </Link>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Section>
-
-        <Section
-          title="Visits, next 7 days"
-          meta="booked, soonest first"
-          take={d.upcoming.length ? `${d.upcoming.length} booked; the next is ${familyOf(d.upcoming[0].lead)}, ${format(new Date(d.upcoming[0].starts_at), "EEE d MMM, HH:mm")}.` : "No visit booked in the next 7 days."}
-        >
-          {d.upcoming.length > 0 && (
-            <div className="data-table">
-              <table aria-label="Visits, next 7 days" className="grid list">
-                <thead>
-                  <tr>
-                    <th scope="col">Family</th>
-                    <th scope="col">When</th>
-                    <th scope="col">Campus</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.upcoming.slice(0, SHOWN).map((v) => (
-                    <tr key={v.id}>
-                      <td>
-                        <Family name={familyOf(v.lead)} onOpen={() => onOpen(v.lead_id)} />
-                      </td>
-                      <td data-label="When" className="date">
-                        {format(new Date(v.starts_at), "EEE d MMM, HH:mm")}
-                      </td>
-                      <td data-label="Campus">{v.campus?.label ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Section>
-      </div>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p data-block="EmptyState" className="text-[var(--ink-muted)]">
+            Nothing needs attention: no family waiting, nothing stuck, no visit this week.
+          </p>
+        )}
+        {shown.length > SHOWN * 3 ? (
+          <p className="mt-[var(--space-1)]">
+            <Link href="/today" className="text-[var(--link)]">
+              {shown.length - SHOWN * 3} more on Today
+            </Link>
+          </p>
+        ) : null}
+      </section>
 
       <Section title="Funnel" meta="leads of the last 90 days · bar = share of all leads" take={d.funnel.funnelTake}>
         <Funnel stages={d.funnel.funnel} worst={d.funnel.worst} leads={d.funnel.leads} rates={d.funnel.rates} />
@@ -212,38 +287,67 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
         </Link>
       </Section>
 
-      <div className={GRID}>
-        <Section title="Enquiries per week" meta="last 12 weeks · new enquiries, not imported" take={d.trendTake}>
-          <Columns
-            label="New enquiries per week"
-            peak={d.peak}
-            cols={d.weeks.map((w) => ({ key: w.start.toISOString(), label: format(w.start, "d/M"), a: w.n }))}
-            legend="Each column is a week, labelled by the day it starts; the busiest week is in teal, the last one is this week."
-          />
-        </Section>
+      <Section title="Enquiries per week" meta="last 12 weeks · new enquiries, not imported" take={d.trendTake}>
+        <Columns
+          label="New enquiries per week"
+          peak={d.peak}
+          cols={d.weeks.map((w) => ({
+            key: w.start.toISOString(),
+            label: format(w.start, "d/M"),
+            a: w.n,
+          }))}
+          legend="Each column is a week, labelled by the day it starts; the busiest week is in teal, the last one is this week."
+        />
+      </Section>
 
-        <Section title="Campus split" meta="this week · open now · this month" take={d.campusTake}>
-          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--space-7)*2)),1fr))] gap-[var(--space-2)] p-0">
-            {d.campuses.map((c) => (
-              <li key={c.label} className={`${CARD} grid gap-[var(--space-1)] p-[var(--space-2)]`}>
-                <h3 className="text-label font-semibold">{c.label}</h3>
-                <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-[var(--space-2)] gap-y-[var(--space-0)] text-label">
-                  <dt className="text-[var(--ink-muted)]">New, 7 days</dt>
-                  <dd className="m-0 text-end tabular-nums">
-                    {c.fresh} <span className="text-caption text-[var(--ink-muted)]">(was {c.before})</span>
-                  </dd>
-                  <dt className="text-[var(--ink-muted)]">Open leads</dt>
-                  <dd className="m-0 text-end tabular-nums">{c.open}</dd>
-                  <dt className="text-[var(--ink-muted)]">Visits, next 7 days</dt>
-                  <dd className="m-0 text-end tabular-nums">{c.visits}</dd>
-                  <dt className="text-[var(--ink-muted)]">Admitted this month</dt>
-                  <dd className="m-0 text-end tabular-nums">{c.admitted}</dd>
-                </dl>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      </div>
+      <Section title="Campus split" meta="this week · open now · this month" take={d.campusTake}>
+        <div className="data-table w-fit max-w-full">
+          <table aria-label="Campus split" className="list grid">
+            <thead>
+              <tr>
+                <th scope="col">Campus</th>
+                <th scope="col" className="num">
+                  New, 7 days
+                </th>
+                <th scope="col" className="num">
+                  7 days before
+                </th>
+                <th scope="col" className="num">
+                  Open leads
+                </th>
+                <th scope="col" className="num">
+                  Visits, next 7 days
+                </th>
+                <th scope="col" className="num">
+                  Admitted this month
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.campuses.map((c) => (
+                <tr key={c.label}>
+                  <td className="font-semibold">{c.label}</td>
+                  <td data-label="New, 7 days" className="num">
+                    {c.fresh}
+                  </td>
+                  <td data-label="7 days before" className="num">
+                    {c.before}
+                  </td>
+                  <td data-label="Open leads" className="num">
+                    {c.open}
+                  </td>
+                  <td data-label="Visits, next 7 days" className="num">
+                    {c.visits}
+                  </td>
+                  <td data-label="Admitted this month" className="num">
+                    {c.admitted}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
 
       <Section title="Counsellors, last 7 days" meta="calls logged and stage moves · least first" take={d.teamTake}>
         <Bars

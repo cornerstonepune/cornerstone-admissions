@@ -88,7 +88,7 @@ describe("AdmissionsDashboard", () => {
 
   it("opens the lead panel from Needs attention, and the WhatsApp stats on demand", async () => {
     await act(async () => root.render(<AdmissionsDashboard inbox={<p>INBOX-MOUNTED</p>} />));
-    const family = [...container.querySelectorAll("button")].find((b) => b.textContent === "Kavya (Nursery)")!;
+    const family = [...container.querySelectorAll("button")].find((b) => b.textContent === "Kavya")!; // grade is its own column (ADR 0048: one fact per column)
     await act(async () => family.click());
     expect(container.querySelector("aside")?.getAttribute("data-open-lead")).toBe("l1");
     const inbox = [...container.querySelectorAll("button")].find((b) => b.textContent === "Show WhatsApp inbox stats")!;
