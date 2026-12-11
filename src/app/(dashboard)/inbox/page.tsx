@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHead } from "@/admissions/components/page-head";
+
 import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -589,6 +591,9 @@ function InboxPageInner() {
 
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
+      <div className="shrink-0 border-b border-border px-[var(--space-3)] pt-[var(--space-2)]">
+        <PageHead eyebrow="Daily work" title="Inbox" purpose="Every WhatsApp conversation with parents. Pick one to read and reply." />
+      </div>
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}
       {whatsappConnected === false && (

@@ -145,6 +145,11 @@
   font-size: var(--text-eyebrow);
   line-height: var(--lh-eyebrow);
 }
+/* the console's secondary size (14 px): facts under a name, table headings. Named meta: `text-secondary` is a colour. */
+@utility text-meta {
+  font-size: var(--text-secondary);
+  line-height: var(--lh-secondary);
+}
 @utility text-caption {
   font-size: var(--text-caption);
   line-height: var(--lh-caption);

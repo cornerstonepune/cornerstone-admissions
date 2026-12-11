@@ -3,42 +3,39 @@
 // the stand-out row carries a StatusChip with words, never colour alone.
 import type { ReactNode } from "react";
 
-import { StatusChip, StatusNote, type Tone } from "./parts";
+import { StatusChip, type Tone } from "./parts";
 
 export const CARD = "rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--panel)]";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const width = (n: number, max: number) => ({ width: `${max > 0 ? Math.min(100, (n / max) * 100) : 0}%` });
 
-/** A titled block: what it counts, then the one line to notice, then the chart. */
+/** A titled block (the console's section): the title, what it counts, the one line to notice, then the chart. */
 export function Section({ title, meta, take, children }: { title: string; meta: string; take: string; children: ReactNode }) {
   return (
-    <section className="grid min-w-0 content-start gap-[var(--space-2)]">
-      <header className="flex flex-wrap items-baseline gap-[var(--space-2)]">
-        <h2 className="font-[family-name:var(--font-title-section)] text-title-section text-[var(--ink)]">{title}</h2>
-        <p className="text-label text-[var(--ink-muted)]">{meta}</p>
+    <section className="b-sec grid min-w-0 content-start gap-[var(--space-1)]">
+      <header className="b-sec-h m-0">
+        <h2>{title}</h2>
+        <span className="b-sec-why">{meta}</span>
       </header>
-      <p className="rounded-[var(--radius-control)] bg-[var(--highlight)] px-[var(--space-2)] py-[var(--space-1)] text-label">{take}</p>
+      <p className="m-0 mb-[var(--space-1)] text-body font-semibold text-[var(--ink)]">{take}</p>
       {children}
     </section>
   );
 }
 
-/** StatTile: the number, what it counts, and its yardstick (amber or red when it needs a look). Every tile in a row is the
- * same size and its words wrap inside it: nothing is cut off or pushes the page sideways. */
+/** The numbers as one compact row of pills (the console's stat row): the figure, what it counts, its yardstick. A pill
+ * that needs a look takes its state's colour on the figure and says why in words. */
 export function Tiles({ stats }: { stats: readonly { label: string; value: ReactNode; yard: string; tone?: Tone }[] }) {
   return (
-    <ul className="m-0 grid list-none grid-cols-2 gap-[var(--space-2)] p-0 md:grid-cols-3 xl:grid-cols-6">
+    <ul data-block="Stats" className="b-stats">
       {stats.map((s) => (
-        <li key={s.label} className={`${CARD} grid min-w-0 content-start gap-[var(--space-0)] px-[var(--space-2)] py-[var(--space-1)]`}>
-          <span className="flex min-w-0 items-baseline gap-[var(--space-1)]">
-            <span className="text-title-section font-semibold tabular-nums">{s.value}</span>
-            <span className="min-w-0 text-caption font-semibold">{s.label}</span>
+        <li key={s.label}>
+          <span className="b-stat" data-state={s.tone && s.tone !== "ok" ? s.tone : undefined}>
+            <span className="b-stat-n">{s.value}</span>
+            <span className="b-stat-l">
+              <b className="font-semibold text-[var(--ink)]">{s.label}</b> · {s.yard}
+            </span>
           </span>
-          {s.tone && s.tone !== "ok" ? (
-            <StatusNote tone={s.tone}>{s.yard}</StatusNote>
-          ) : (
-            <span className="text-caption text-[var(--ink-muted)]">{s.yard}</span>
-          )}
         </li>
       ))}
     </ul>
@@ -166,11 +163,7 @@ export function Columns({
 export function Skeleton() {
   return (
     <div aria-busy="true" aria-label="Loading" className="grid gap-[var(--space-3)]">
-      <div className="grid grid-cols-2 gap-[var(--space-2)] md:grid-cols-3 xl:grid-cols-6">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className="block h-[var(--space-7)] animate-pulse rounded-[var(--radius-card)] bg-[var(--surface)]" />
-        ))}
-      </div>
+      <span className="block h-[var(--space-6)] animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
       {[0, 1].map((i) => (
         <span key={i} className="block h-[calc(var(--space-7)*2)] animate-pulse rounded-[var(--radius-card)] bg-[var(--surface)]" />
       ))}

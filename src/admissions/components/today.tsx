@@ -41,7 +41,7 @@ function Row({ row, active, onOpen }: { row: NextRow; active: boolean; onOpen: (
               {row.family}
             </button>
           </div>
-          {row.parent ? <div className="text-secondary font-normal text-[var(--ink-muted)]">{row.parent}</div> : null}
+          {row.parent ? <div className="text-meta font-normal text-[var(--ink-muted)]">{row.parent}</div> : null}
         </div>
       </td>
       <td data-label="What to do" className="wrap">
