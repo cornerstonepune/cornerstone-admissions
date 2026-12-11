@@ -1457,6 +1457,7 @@ CREATE TABLE public.leads (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     imported_at timestamp with time zone,
+    daycare boolean DEFAULT false NOT NULL,
     CONSTRAINT leads_admitted_or_exited CHECK (((exit IS NULL) OR (admitted_at IS NULL))),
     CONSTRAINT leads_exit_has_time CHECK (((exit IS NULL) = (exited_at IS NULL))),
     CONSTRAINT leads_lost_has_reason CHECK (((NOT (exit IS DISTINCT FROM 'lost'::public.lead_exit)) = (lost_reason_id IS NOT NULL)))
@@ -1468,6 +1469,13 @@ CREATE TABLE public.leads (
 --
 
 COMMENT ON COLUMN public.leads.imported_at IS 'When import_leads opened this lead from the old enquiry sheet; null otherwise. Follow-ups skip these leads.';
+
+
+--
+-- Name: COLUMN leads.daycare; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0053).';
 
 
 --
@@ -4114,6 +4122,26 @@ CREATE TABLE public.profiles (
 
 
 --
+-- Name: push_subscriptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    endpoint text NOT NULL,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    user_agent text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT push_subscriptions_auth_check CHECK (((length(auth) >= 1) AND (length(auth) <= 100))),
+    CONSTRAINT push_subscriptions_endpoint_check CHECK (((endpoint ~ '^https://'::text) AND (length(endpoint) <= 1000))),
+    CONSTRAINT push_subscriptions_p256dh_check CHECK (((length(p256dh) >= 1) AND (length(p256dh) <= 200))),
+    CONSTRAINT push_subscriptions_user_agent_check CHECK (((user_agent IS NULL) OR (length(user_agent) <= 300)))
+);
+
+
+--
 -- Name: quick_replies; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4618,6 +4646,22 @@ ALTER TABLE ONLY public.profiles
 
 ALTER TABLE ONLY public.profiles
     ADD CONSTRAINT profiles_user_id_key UNIQUE (user_id);
+
+
+--
+-- Name: push_subscriptions push_subscriptions_endpoint_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_endpoint_key UNIQUE (endpoint);
+
+
+--
+-- Name: push_subscriptions push_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id);
 
 
 --
@@ -5342,6 +5386,13 @@ CREATE INDEX member_presence_account_idx ON public.member_presence USING btree (
 --
 
 CREATE UNIQUE INDEX message_templates_account_name_language_key ON public.message_templates USING btree (account_id, name, language);
+
+
+--
+-- Name: push_subscriptions_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX push_subscriptions_account_idx ON public.push_subscriptions USING btree (account_id);
 
 
 --
@@ -6539,6 +6590,22 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: push_subscriptions push_subscriptions_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: push_subscriptions push_subscriptions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: quick_replies quick_replies_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7658,6 +7725,33 @@ CREATE POLICY profiles_select ON public.profiles FOR SELECT USING (((auth.uid() 
 --
 
 CREATE POLICY profiles_update ON public.profiles FOR UPDATE USING ((auth.uid() = user_id)) WITH CHECK ((auth.uid() = user_id));
+
+
+--
+-- Name: push_subscriptions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: push_subscriptions push_subscriptions_own_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY push_subscriptions_own_delete ON public.push_subscriptions FOR DELETE TO authenticated USING ((user_id = auth.uid()));
+
+
+--
+-- Name: push_subscriptions push_subscriptions_own_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY push_subscriptions_own_insert ON public.push_subscriptions FOR INSERT TO authenticated WITH CHECK (((user_id = auth.uid()) AND public.is_account_member(account_id)));
+
+
+--
+-- Name: push_subscriptions push_subscriptions_own_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY push_subscriptions_own_select ON public.push_subscriptions FOR SELECT TO authenticated USING ((user_id = auth.uid()));
 
 
 --

@@ -2,6 +2,7 @@
 
 import { PageHead } from "@/admissions/components/page-head";
 import { NewChat } from "@/admissions/components/new-chat";
+import { PhoneAlerts } from "@/admissions/components/phone-alerts";
 import {
   ChannelTags,
   UnlinkedList,
@@ -624,7 +625,10 @@ function InboxPageInner() {
             title="Inbox"
             purpose="Every message from parents, on WhatsApp and to admissions@, one thread per family. Pick one to read and reply."
           />
-          <NewChat />
+          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+            <PhoneAlerts />
+            <NewChat />
+          </div>
         </div>
         <div className="pb-[var(--space-2)]">
           <ChannelTags

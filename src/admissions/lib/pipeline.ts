@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "@/lib/api/v1/pagination";
 import { isEmail, phoneDigits } from "./intake";
 import { isDate } from "./settings";
+import { GRADES, gradeLabel, toGrade } from "./grades";
 
 export type LeadExit = "lost" | "dormant";
 
@@ -24,11 +25,13 @@ export interface LeadSummary {
   imported_at: string | null;
   campus: { label: string; sort_order: number } | null;
   source: { label: string } | null;
+  /** The family also wants daycare (migration 131, ADR 0053). */
+  daycare?: boolean;
 }
 
 /** The PostgREST select for a deal's lead; `days_in_stage` is the computed field from migration 113. */
 export const LEAD_SUMMARY_SELECT =
-  "lead:leads(id, child_name, grade, exit, admitted_at, days_in_stage, created_at, exited_at, imported_at, " +
+  "lead:leads(id, child_name, grade, daycare, exit, admitted_at, days_in_stage, created_at, exited_at, imported_at, " +
   "campus:admissions_settings!leads_campus_id_fkey(label, sort_order), source:admissions_settings!leads_source_id_fkey(label))";
 
 /** A "stuck" alert setting: `kind = 'alert'`, key starting `stuck`, value `{ stage: <stage id>, threshold: <days> }` (ADR 0025). */
@@ -114,7 +117,7 @@ export async function deleteLead(supabase: SupabaseClient, leadId: string): Prom
 
 /** The lead panel's editable details (Edit mode), split by the table each one lives in. */
 export interface LeadEdit {
-  lead: Partial<Record<"child_name" | "child_dob" | "grade" | "campus_id" | "area" | "source_id", string | null>>;
+  lead: Partial<Record<"child_name" | "child_dob" | "grade" | "campus_id" | "area" | "source_id", string | null>> & { daycare?: boolean };
   deal: Partial<Record<"notes", string | null>>;
   contact: Partial<Record<"name" | "phone" | "email", string | null>>;
 }
@@ -135,9 +138,16 @@ export function parseLeadFields(raw: unknown): { ok: true; edit: LeadEdit } | { 
     if (value !== null && typeof value !== "string") return { ok: false, error: `${key} must be text` };
     const v = value?.trim() || null;
     const text = Object.hasOwn(TEXT_FIELDS, key) ? TEXT_FIELDS[key] : undefined;
-    if (text) {
+    if (key === "grade") {
+      // a pick from the school's list (ADR 0053); an old word is read through toGrade
+      if (v && !toGrade(v)) return { ok: false, error: `Pick a grade: ${GRADES.join(", ")}` };
+      edit.lead.grade = toGrade(v);
+    } else if (text) {
       if (v && v.length > text.max) return { ok: false, error: `${text.label} can be at most ${text.max} characters` };
       (edit[text.to] as Record<string, string | null>)[text.column] = v;
+    } else if (key === "daycare") {
+      if (v !== "yes" && v !== "no") return { ok: false, error: "Daycare is yes or no" };
+      edit.lead.daycare = v === "yes";
     } else if (key === "child_dob") {
       if (v && (!isDate(v) || v > new Date().toISOString().slice(0, 10)))
         return { ok: false, error: "Enter a real date of birth" };
@@ -266,9 +276,13 @@ export interface BoardFilter {
   grade: string;
   source: string;
   stuckOnly: boolean;
+  /** Only open leads at least this many days in their stage (0 = any; the 7 / 14 / 30 day tags). */
+  minDays: number;
+  /** Only leads that also want daycare. */
+  daycare: boolean;
 }
 
-export const NO_FILTER: BoardFilter = { q: "", campus: "", grade: "", source: "", stuckOnly: false };
+export const NO_FILTER: BoardFilter = { q: "", campus: "", grade: "", source: "", stuckOnly: false, minDays: 0, daycare: false };
 
 type FilterableDeal = {
   stage_id: string;
@@ -293,13 +307,22 @@ export function filterBoard<T extends FilterableDeal>(
       if (!text.includes(q) && !(qDigits && digits(contact?.phone ?? "").includes(qDigits))) return false;
     }
     if (f.campus && lead?.campus?.label !== f.campus) return false;
-    if (f.grade && lead?.grade !== f.grade) return false;
+    if (f.grade && gradeLabel(lead?.grade) !== f.grade) return false;
     if (f.source && lead?.source?.label !== f.source) return false;
     if (f.stuckOnly && !(lead && !lead.exit && !lead.admitted_at && isStuck(lead.days_in_stage, stuckAfter[stage_id])))
       return false;
+    if (f.daycare && !lead?.daycare) return false;
+    if (f.minDays && !(lead && !lead.exit && !lead.admitted_at && (lead.days_in_stage ?? 0) >= f.minDays)) return false;
     return true;
   });
 }
+
+/** The time-in-stage tags (Nimish, 11 Dec): open leads at least 7 days, 2 weeks or a month in their stage. */
+export const AGE_TAGS = [
+  { days: 7, words: "7+ days" },
+  { days: 14, words: "2+ weeks" },
+  { days: 30, words: "1+ month" },
+] as const;
 
 /** The campus, grade and source choices present on the board (campuses in their settings order). */
 export function filterOptions(deals: readonly FilterableDeal[]): { campuses: string[]; grades: string[]; sources: string[] } {
@@ -309,7 +332,8 @@ export function filterOptions(deals: readonly FilterableDeal[]): { campuses: str
   const campusOrder = new Map(leads.flatMap((l) => (l.campus ? [[l.campus.label, l.campus.sort_order] as const] : [])));
   return {
     campuses: [...campusOrder.keys()].sort((a, b) => campusOrder.get(a)! - campusOrder.get(b)!),
-    grades: uniq(leads.map((l) => l.grade)),
+    // the school's fixed list (ADR 0053), then any old typed value nobody has mapped yet
+    grades: [...GRADES, ...uniq(leads.map((l) => l.grade)).filter((g) => !toGrade(g))],
     sources: uniq(leads.map((l) => l.source?.label)),
   };
 }

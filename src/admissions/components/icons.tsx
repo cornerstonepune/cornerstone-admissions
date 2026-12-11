@@ -6,6 +6,7 @@ import {
   ChevronRight,
   House,
   Inbox,
+  Info,
   Kanban,
   LayoutDashboard,
   LogOut,
@@ -60,6 +61,8 @@ export const ICONS = {
   call: PhoneCall,
   previous: ChevronLeft,
   next: ChevronRight,
+  // a lead card's details (the whole lead, formatted, when the card can't hold it)
+  details: Info,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 

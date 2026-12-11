@@ -16,6 +16,9 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 1. Merge on green; apply migration 133 on the hosted DB; deploy. First cron run imports 60 days of mail.
 2. Check live: an email to admissions@ shows in the Inbox within 5 minutes; a reply reaches the parent's mailbox.
 ## Blocked / open questions
-- None. Numbers: migration 131 = PR 137, 132 = PR 139; ADR 0051-0053 taken by PRs 137/139.
+- Calendar sync (from main): a claim stuck at 'writing' is never retaken; stamp errors unchecked.
+- Numbers: migration 131 = PR 137, 132 = PR 139; ADR 0051-0053 taken by PRs 137/139.
 ## Don't repeat
+- Migration and ADR numbers collide across threads: check main and open PRs before numbering.
+- Live migrations are applied by hand; deploy only after the migration the code needs is live.
 - Local Supabase in the cloud container: `sudo dockerd`, then `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npx supabase@2.113.0 db start` (ECR blocked).

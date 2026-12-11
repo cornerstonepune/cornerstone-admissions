@@ -14,7 +14,7 @@ import { Icon, type IconName } from "@/admissions/components/icons";
 // action-soft fill and aria-current="page". It never slides over the page (ADR 0045's hover menu read as a broken overlap on
 // the white ground). At 700 px or less it is a drawer, a modal opened by the bar's Menu button, with the full words.
 // Hidden in v1: Broadcasts, AI Agents. The Set up group shows only to owners and admins: agents have nothing to change there.
-type Door = { href: string; label: string; icon: IconName; counted?: boolean; short?: string };
+type Door = { href: string; label: string; icon: IconName; counted?: boolean; short?: string; also?: readonly string[] };
 
 export const MENU: readonly { group: string; doors: readonly Door[] }[] = [
   {
@@ -28,21 +28,14 @@ export const MENU: readonly { group: string; doors: readonly Door[] }[] = [
       { href: "/notifications", label: "Notifications", icon: "notifications", counted: true, short: "Alerts" },
     ],
   },
+  // ADR 0052: one door per job; the pages behind a door are tabs at its top (SectionTabs)
   {
     group: "Oversight",
-    doors: [
-      { href: "/report", label: "Report", icon: "report" },
-      { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-    ],
+    doors: [{ href: "/dashboard", label: "Insights", icon: "dashboard", also: ["/report"] }],
   },
   {
     group: "Set up",
-    doors: [
-      { href: "/admissions-settings", label: "Admissions settings", icon: "admissions-settings", short: "Admissions" },
-      { href: "/flows", label: "Flows", icon: "flows" },
-      { href: "/automations", label: "Automations", icon: "automations", short: "Rules" },
-      { href: "/settings", label: "Account settings", icon: "setup", short: "Account" },
-    ],
+    doors: [{ href: "/admissions-settings", label: "Settings", icon: "setup", also: ["/flows", "/automations", "/settings"] }],
   },
 ];
 
@@ -119,7 +112,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   {group}
                 </h2>
                 {doors.map((d) => {
-                  const on = pathname === d.href || pathname.startsWith(d.href + "/");
+                  const on = [d.href, ...(d.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
                   const count = d.counted && unread > 0 ? (unread > 9 ? "9+" : String(unread)) : null;
                   return (
                     <NextLink

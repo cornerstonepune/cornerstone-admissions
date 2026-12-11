@@ -1,5 +1,11 @@
 import { SettingsScreen } from "@/admissions/components/settings/settings-screen";
+import { SectionTabs } from "@/admissions/components/section-tabs";
 
 export default function AdmissionsSettingsPage() {
-  return <SettingsScreen />;
+  return (
+    <>
+      <SectionTabs set="settings" />
+      <SettingsScreen />
+    </>
+  );
 }

@@ -1,5 +1,6 @@
 // Ported from design/platform/components (markup and roles only, ADR 0003): StatusChip, KindTile, KeyValue, Stepper,
 // Timeline — just what S-board and S-lead use. Styled with token utilities here because blocks.css isn't in src/ yet.
+import { gradeLabel } from "@/admissions/lib/grades";
 import type { ReactNode } from "react";
 import { AlertTriangle, Check, Circle, Clock, type LucideIcon } from "lucide-react";
 
@@ -174,8 +175,8 @@ export function gradeStage(grade: string | null | undefined): "early" | "kg" | "
 /** A grade as a chip in its stage colour (blocks.css .b-gchip). */
 export function GradeChip({ grade }: { grade: string }) {
   return (
-    <span data-block="GradeChip" className="b-gchip" data-stage={gradeStage(grade)}>
-      {grade}
+    <span data-block="GradeChip" className="b-gchip" data-stage={gradeStage(gradeLabel(grade))}>
+      {gradeLabel(grade)}
     </span>
   );
 }
