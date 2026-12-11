@@ -480,8 +480,9 @@ function ConversationItem({
 
       {/* Content */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
+        <div className="flex items-start justify-between gap-2">
+          {/* Never cut a family's name (Nimish, 11 Dec): it wraps instead. */}
+          <span className="min-w-0 break-words text-sm font-medium text-foreground">
             {displayName}
           </span>
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
