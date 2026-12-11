@@ -1,4 +1,4 @@
-// Phone alerts (ADR 0051, migration 131): a staff member sees and removes only their own devices.
+// Phone alerts (ADR 0051, migration 132): a staff member sees and removes only their own devices.
 import { afterAll, describe, expect, it } from "vitest";
 
 import { account, actAs, actAsSuperuser, errorOf, member, sql, tx } from "./db";

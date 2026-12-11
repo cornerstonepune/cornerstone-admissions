@@ -15,7 +15,7 @@ That gap mattered more than calls (thread gap list, 11 Dec).
   yet: the admissions team is small and everyone answers. A device belongs to whoever turned alerts on there last.
 - **What it says:** "Parent (Child)" and the first 140 characters, or "Photo"/"Voice note"… Shown on the lock screen;
   staff phones only.
-- **Table `push_subscriptions`** (migration 131; the eighth admissions table, so the table-count test moves from 44 to
+- **Table `push_subscriptions`** (migration 132; the eighth admissions table, so the table-count test moves from 44 to
   45): RLS own rows only; the push route writes with the service role, as the caller, keyed by endpoint. The webhook
   sends after storing a parent's message; a 404/410 from the push service deletes that row. Off until the VAPID keys
   are set.

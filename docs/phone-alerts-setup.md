@@ -4,7 +4,7 @@
 2. Vercel → cornerstone-admissions → Settings → Environment Variables (Production):
    `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = the public key, `VAPID_PRIVATE_KEY` = the private key (Sensitive),
    `VAPID_SUBJECT` = `mailto:admissions@cornerstoneschool.in`. Redeploy. Never change the keys afterwards.
-3. Apply migration 131 to the hosted database.
+3. Apply migration 132 to the hosted database.
 4. **Lakshmi ma'am's phone**
    - Android (Chrome): open the portal → menu ⋮ → Install app. Open it → Inbox → Turn on alerts → Allow.
    - iPhone (Safari): open the portal → Share → Add to Home Screen. Open Admissions from the Home Screen → Inbox →

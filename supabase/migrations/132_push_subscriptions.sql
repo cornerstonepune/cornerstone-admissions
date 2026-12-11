@@ -1,4 +1,4 @@
--- 131 — Phone alerts for new WhatsApp messages (ADR 0051). One row per browser or installed app that a staff member
+-- 132 — Phone alerts for new WhatsApp messages (ADR 0051). One row per browser or installed app that a staff member
 -- turned alerts on in. The webhook (service role) reads them to send; staff see and change only their own.
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
