@@ -59,6 +59,8 @@ describe("isQuietSender", () => {
     expect(isQuietSender("no-reply@cal.com")).toBe(true);
     expect(isQuietSender("newsletter@timesinternet.in")).toBe(true);
     expect(isQuietSender("notifications@github.com")).toBe(true);
+    expect(isQuietSender("no_reply@bank.in")).toBe(true);
+    expect(isQuietSender("office@mail.cornerstoneschool.in")).toBe(true);
   });
   it("keeps parents, whatever their address", () => {
     expect(isQuietSender("mail.patil.prachi@gmail.com")).toBe(false);

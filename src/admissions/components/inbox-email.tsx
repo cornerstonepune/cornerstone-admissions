@@ -2,7 +2,7 @@
 // admissions@ email in the Inbox (ADR 0054): one thread per family, WhatsApp and email together. This file holds the
 // email parts the Inbox page and the family page compose: the filter tags, an email card, the reply-by-email composer,
 // and the "Not linked" list with Link to family. Nothing here sends without a press of Send, and only to one parent.
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, Link2, Mail, MessageCircle, Paperclip, Plus, Send, X } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -38,11 +38,11 @@ export type Channel = "all" | "whatsapp" | "email" | "unlinked";
  * Not linked, but almost never a parent: the school's own staff, no-reply and list/notification boxes. Kept out of
  * the Not linked count and list by default, one press away under "Staff and system mail" (Inbox redesign, 11 Dec).
  */
-const SCHOOL_DOMAIN = "@cornerstoneschool.in";
+const SCHOOL_DOMAIN = /@([a-z0-9-]+\.)*cornerstoneschool\.in$/i;
 // no-reply / newsletter / notification(s) anywhere in the name; plain role boxes only as the whole name
 const SYSTEM_BOX =
-  /^(.*[+._-])?(no-?reply|do-?not-?reply|newsletters?|notifications?|mailer-daemon|bounces?)([+._-].*)?@|^(news|marketing|alerts?|updates|digest|notify|mailer)@/i;
-export const isQuietSender = (party: string) => party.toLowerCase().endsWith(SCHOOL_DOMAIN) || SYSTEM_BOX.test(party);
+  /^(.*[+._-])?(no[-_]?reply|do[-_]?not[-_]?reply|newsletters?|notifications?|mailer-daemon|bounces?)([+._-].*)?@|^(news|marketing|alerts?|updates|digest|notify|mailer)@/i;
+export const isQuietSender = (party: string) => SCHOOL_DOMAIN.test(party) || SYSTEM_BOX.test(party);
 
 export interface UnlinkedSender {
   party: string;
@@ -157,14 +157,20 @@ export function useWhatsAppIds(conversationIds: string[], emailIds: Set<string>,
   useEffect(() => {
     if (!mixed.length) return;
     let live = true;
-    void createClient()
-      .from("messages")
-      .select("conversation_id")
-      .in("conversation_id", mixed)
-      .limit(5000)
-      .then(({ data }) => {
-        if (live) setWithChat(new Set(((data ?? []) as { conversation_id: string }[]).map((m) => m.conversation_id)));
-      });
+    // one row per family (a busy chat must not use up the API's row cap and hide the others)
+    const db = createClient();
+    void Promise.all(
+      mixed.map((id) =>
+        db
+          .from("messages")
+          .select("conversation_id")
+          .eq("conversation_id", id)
+          .limit(1)
+          .then(({ data }) => (data?.length ? id : null)),
+      ),
+    ).then((ids) => {
+      if (live) setWithChat(new Set(ids.filter((x): x is string => Boolean(x))));
+    });
     return () => {
       live = false;
     };
@@ -457,10 +463,13 @@ export function EmailComposer({
   };
   const subjectLine = replyTo ? `Re: ${replyTo.subject.replace(/^re:\s*/i, "") || "Your message"}` : null;
   // grows with the text, from one line up to about eight, like WhatsApp's box (Inbox redesign: composer was too tall)
-  const grow = (el: HTMLTextAreaElement) => {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  };
+  }, [text]);
   return (
     <form data-block="EmailComposer" onSubmit={send} className="grid gap-[var(--space-1)] bg-[var(--ground)] px-[var(--space-3)] pb-[var(--space-2)] pt-[var(--space-1)]">
       <p className="m-0 flex min-w-0 items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
@@ -518,10 +527,8 @@ export function EmailComposer({
         <textarea
           aria-label="Email"
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            grow(e.target);
-          }}
+          ref={box}
+          onChange={(e) => setText(e.target.value)}
           rows={1}
           placeholder="Write the email…"
           className="max-h-48 min-h-[var(--tap)] min-w-0 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] py-[var(--space-1)] text-body leading-relaxed"
