@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
+import { isPushEndpoint } from "@/admissions/lib/push";
 
 type Sub = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
 const ok = (s: Sub | null) =>
   !!s &&
   typeof s.endpoint === "string" &&
-  /^https:\/\//.test(s.endpoint) &&
+  isPushEndpoint(s.endpoint) &&
   s.endpoint.length <= 1000 &&
   typeof s.keys?.p256dh === "string" &&
   s.keys.p256dh.length > 0 &&

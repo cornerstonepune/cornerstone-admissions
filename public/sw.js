@@ -24,7 +24,9 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/inbox", self.location.origin).href;
+  let url = new URL((event.notification.data && event.notification.data.url) || "/inbox", self.location.origin);
+  if (url.origin !== self.location.origin) url = new URL("/inbox", self.location.origin); // only ever our own pages
+  url = url.href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {

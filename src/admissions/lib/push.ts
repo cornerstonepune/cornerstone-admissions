@@ -5,6 +5,18 @@ import webpush from "web-push";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { familyLabel } from "./family-label";
 
+/** The browsers' own push services: a subscription pointing anywhere else is refused, so the server never posts
+ *  parents' messages to an address someone typed. */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.apple\.com$/, /^updates\.push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/];
+export function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && PUSH_HOSTS.some((h) => h.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export function vapid(env: NodeJS.ProcessEnv = process.env) {
   const publicKey = env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   const privateKey = env.VAPID_PRIVATE_KEY?.trim();
@@ -45,11 +57,25 @@ export async function notifyNewMessage(input: {
   try {
     const db = supabaseAdmin();
     const [{ data: subs, error }, { data: contact }] = await Promise.all([
-      db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("account_id", input.accountId),
+      db.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth").eq("account_id", input.accountId),
       db.from("contacts").select("name, phone, leads(child_name, created_at)").eq("id", input.contactId).maybeSingle(),
     ]);
     if (error) throw new Error(error.message);
     if (!subs?.length) return run;
+    // Only people still in the account: a removed member's phone must stop showing parents' messages. Their rows go.
+    const { data: members, error: memberError } = await db
+      .from("profiles")
+      .select("user_id")
+      .eq("account_id", input.accountId)
+      .in("user_id", [...new Set(subs.map((s) => s.user_id as string))]);
+    if (memberError) throw new Error(memberError.message);
+    const inAccount = new Set((members ?? []).map((m) => m.user_id as string));
+    const gone = subs.filter((s) => !inAccount.has(s.user_id as string));
+    for (const s of gone) {
+      await db.from("push_subscriptions").delete().eq("id", s.id);
+      run.removed++;
+    }
+    const live = subs.filter((s) => inAccount.has(s.user_id as string));
     const leads = ((contact as { leads?: { child_name: string | null; created_at: string }[] } | null)?.leads ?? [])
       .slice()
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -65,11 +91,12 @@ export async function notifyNewMessage(input: {
     });
     webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
     await Promise.all(
-      subs.map(async (s) => {
+      live.map(async (s) => {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
             TTL: 3600,
             urgency: "high",
+            timeout: 5000, // a push service that hangs must not hold the webhook's other work
           });
           run.sent++;
         } catch (e) {
