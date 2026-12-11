@@ -9,8 +9,16 @@ import type { Conversation, Contact, Tag } from "@/types";
 export const CONVERSATION_SELECT =
   "*, contact:contacts(*, contact_tags(tags(*)))";
 
+/** The Inbox's select: also the family's children (admissions leads), so a chat reads "Parent (Child)". The public
+ *  v1 API keeps {@link CONVERSATION_SELECT}. */
+export const INBOX_CONVERSATION_SELECT =
+  "*, contact:contacts(*, contact_tags(tags(*)), leads(child_name, created_at))";
+
 /** Raw shape returned by {@link CONVERSATION_SELECT} before flattening. */
-type RawContact = Contact & { contact_tags?: { tags: Tag | null }[] };
+type RawContact = Contact & {
+  contact_tags?: { tags: Tag | null }[];
+  leads?: { child_name: string | null; created_at: string }[];
+};
 type RawConversation = Omit<Conversation, "contact"> & {
   contact?: RawContact | null;
 };
@@ -24,11 +32,17 @@ export function normalizeConversation(raw: RawConversation): Conversation {
   const rawContact = raw.contact;
   if (!rawContact) return raw as Conversation;
 
-  const { contact_tags, ...contact } = rawContact;
+  const { contact_tags, leads, ...contact } = rawContact;
+  // The newest lead names the child; only when the select asked for leads.
+  const child = leads
+    ? ([...leads].sort((a, b) => b.created_at.localeCompare(a.created_at)).find((l) => l.child_name?.trim())
+        ?.child_name?.trim() ?? null)
+    : undefined;
   return {
     ...raw,
     contact: {
       ...contact,
+      ...(child !== undefined ? { child_name: child } : {}),
       tags: (contact_tags ?? [])
         .map((ct) => ct.tags)
         .filter((t): t is Tag => t != null),

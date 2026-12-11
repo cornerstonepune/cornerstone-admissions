@@ -30,7 +30,7 @@ export async function GET(_request: Request, context: Ctx) {
     const { data: lead, error } = await supabase
       .from("leads")
       .select(
-        "id, child_name, child_dob, grade, area, campus_id, source_id, exit, exited_at, admitted_at, created_at, days_in_stage, " +
+        "id, contact_id, child_name, child_dob, grade, area, campus_id, source_id, exit, exited_at, admitted_at, created_at, days_in_stage, " +
           "campus:admissions_settings!leads_campus_id_fkey(label), source:admissions_settings!leads_source_id_fkey(label), " +
           "lost_reason:admissions_settings!leads_lost_reason_id_fkey(label), " +
           "deal:deals(id, stage_id, pipeline_id, notes, conversation_id, contact:contacts(name, phone, email))",
