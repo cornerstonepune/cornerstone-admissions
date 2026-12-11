@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server'
+import { notifyNewMessage } from '@/admissions/lib/push'
 import { createClient } from '@supabase/supabase-js'
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
@@ -855,6 +856,16 @@ async function processMessage(
   // Fire-and-forget: a slow or failing automation must not block the
   // webhook's 200 OK response to Meta.
   const inboundText = contentText ?? message.text?.body ?? ''
+
+  // Admissions phone alerts (ADR 0051): every device a staff member turned alerts on in. Awaited inside `after()`
+  // like the dispatches below; it never throws, and does nothing until the VAPID keys are set.
+  await notifyNewMessage({
+    accountId,
+    conversationId: conversation.id,
+    contactId: contactRecord.id,
+    contentType,
+    text: inboundText,
+  })
 
   // An automation parked at a "wait for reply" Send Buttons / Send List
   // step takes this message as its reply — a tap or typed text — and

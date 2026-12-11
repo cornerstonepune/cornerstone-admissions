@@ -2,6 +2,7 @@
 
 import { PageHead } from "@/admissions/components/page-head";
 import { NewChat } from "@/admissions/components/new-chat";
+import { PhoneAlerts } from "@/admissions/components/phone-alerts";
 
 import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -595,7 +596,10 @@ function InboxPageInner() {
       <div className="shrink-0 border-b border-border px-[var(--space-3)] pt-[var(--space-2)]">
         <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
           <PageHead eyebrow="Daily work" title="Inbox" purpose="Every WhatsApp conversation with parents. Pick one to read and reply." />
-          <NewChat />
+          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+            <PhoneAlerts />
+            <NewChat />
+          </div>
         </div>
       </div>
       {/* WhatsApp connection banner — in the flex column, not absolute,
