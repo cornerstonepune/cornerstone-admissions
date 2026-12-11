@@ -10,11 +10,10 @@ import {
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
-import type { Conversation, ConversationStatus, Tag } from "@/types";
+import type { Conversation, Tag } from "@/types";
 import { Search, ChevronDown, X, Mail, MessageCircle } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { useLocale, useTranslations } from "next-intl";
-import { getDateLocale } from "@/i18n/date-locale";
+import { useTranslations } from "next-intl";
+import { shortWhen } from "@/admissions/lib/short-when";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -43,12 +42,6 @@ interface ConversationListProps {
   /** Admissions (ADR 0054): each family's newest email time, so a row whose last word was an email shows the mail mark. */
   emailAt?: Map<string, string>;
 }
-
-const STATUS_COLORS: Record<ConversationStatus, string> = {
-  open: "bg-primary",
-  pending: "bg-amber-500",
-  closed: "bg-muted-foreground",
-};
 
 
 export function ConversationList({
@@ -457,7 +450,6 @@ function ConversationItem({
   onSelect,
   t,
 }: ConversationItemProps) {
-  const dateLocale = getDateLocale(useLocale());
   const contact = conversation.contact;
   const displayName = familyLabel(contact, t("unknown"));
   const initials = displayName.charAt(0).toUpperCase();
@@ -466,19 +458,15 @@ function ConversationItem({
     onSelect(conversation);
   }, [onSelect, conversation]);
 
-  const timeAgo = conversation.last_message_at
-    ? formatDistanceToNow(new Date(conversation.last_message_at), {
-        locale: dateLocale,
-        addSuffix: false,
-      })
-    : "";
+  // "2:33 pm" / "Yesterday" / "Tue" / "9 Dec", like WhatsApp Web (Inbox redesign)
+  const timeAgo = shortWhen(conversation.last_message_at);
 
   return (
     <button
       onClick={handleClick}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        "flex w-full items-center gap-3 border-b border-l-4 border-b-[var(--line)] border-l-transparent px-3 py-2.5 text-left transition-colors hover:bg-muted/50",
+        isActive && "border-l-[var(--action)] bg-[var(--action-soft)] hover:bg-[var(--action-soft)]"
       )}
     >
       {/* Avatar */}
@@ -498,14 +486,16 @@ function ConversationItem({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           {/* Never cut a family's name (Nimish, 11 Dec): it wraps instead. */}
-          <span className="min-w-0 break-words text-sm font-medium text-foreground">
+          <span className={cn("min-w-0 break-words text-body text-foreground", conversation.unread_count > 0 ? "font-semibold" : "font-medium")}>
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
+          <span className={cn("shrink-0 whitespace-nowrap text-caption tabular-nums", conversation.unread_count > 0 ? "font-semibold text-[var(--state-ok)]" : "text-muted-foreground")}>
+            {timeAgo}
+          </span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           {/* One line, like WhatsApp Web; the channel of the last word in front of it (ADR 0054). */}
-          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground" title={conversation.last_message_text ?? undefined}>
+          <p className="flex min-w-0 items-center gap-1 text-meta text-muted-foreground" title={conversation.last_message_text ?? undefined}>
             {lastWasEmail ? (
               <Mail aria-label="Email" className="h-3 w-3 shrink-0 text-[var(--kind-objective)]" />
             ) : (
@@ -513,20 +503,12 @@ function ConversationItem({
             )}
             <span className="min-w-0 truncate">{conversation.last_message_text || t("noMessagesYet")}</span>
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                {conversation.unread_count}
-              </span>
-            )}
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                STATUS_COLORS[conversation.status]
-              )}
-              title={conversation.status}
-            />
-          </div>
+          {/* one small mark at most: the unread count (status lives in the thread header) */}
+          {conversation.unread_count > 0 && (
+            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--state-ok)] px-1.5 text-caption font-semibold tabular-nums text-[var(--ground)]">
+              {conversation.unread_count}
+            </span>
+          )}
         </div>
       </div>
     </button>

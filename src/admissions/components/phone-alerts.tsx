@@ -69,18 +69,20 @@ export function PhoneAlerts() {
   };
 
   if (state === "loading" || state === "unsupported") return null;
-  if (state === "install-first") {
+  // Blocked or not installed yet: one short button in the page head; the how-to opens on press, never as a
+  // paragraph in the header (Inbox redesign, 11 Dec).
+  if (state === "install-first" || state === "blocked") {
+    const how =
+      state === "blocked"
+        ? "Alerts are blocked for this site. Allow notifications in the browser's site settings, then reload."
+        : "For alerts on this iPhone: Share › Add to Home Screen, then open Admissions from the Home Screen.";
     return (
-      <p className="max-w-[40ch] text-caption text-[var(--ink-muted)]">
-        For alerts on this iPhone: Share › Add to Home Screen, then open Admissions from the Home Screen.
-      </p>
-    );
-  }
-  if (state === "blocked") {
-    return (
-      <p className="max-w-[40ch] text-caption text-[var(--ink-muted)]">
-        Alerts are blocked for this site. Allow notifications in the browser&apos;s site settings, then reload.
-      </p>
+      <button type="button" className="b-act" title={how} onClick={() => toast.info(how, { duration: 8000 })}>
+        <span className="b-act-i" aria-hidden>
+          <BellOff className="size-4" />
+        </span>
+        <span className="max-sm:sr-only">{state === "blocked" ? "Alerts blocked" : "Set up alerts"}</span>
+      </button>
     );
   }
   return (

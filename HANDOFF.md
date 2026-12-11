@@ -2,10 +2,13 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-11 · **By:** Bring admissions email into the portal (ADR 0054) · **Model:** Opus 5.5
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-bfdyqa
+**Updated:** 2026-12-11 · **By:** Redesign the admissions Inbox (ADR 0054 amendment 2) · **Model:** Opus 5.5
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-5un4fx
 
 ## State
+- Inbox redesign (this branch, UI only, no migration): WhatsApp filter tag, staff/system mail folded in Not linked,
+  one-row email composer, WhatsApp-style row times, one mark per row, one-row link bar on phone, short alerts button.
+  Shots: /mnt/project-files/admissions-inbox/ (local Supabase + seeded families, 1440 and 390).
 - 11 Dec evening: email LIVE (migration 133 applied, deployed, Google env set; first sync stored 6, calendar wrote 3 visits).
   Round 2 (this branch): two-pane Inbox, compact rows, link bar for Not linked, WhatsApp/Email divider lines,
   attach files to replies (5 files, 4 MB: the Vercel request limit), noise (no-reply, list mail) stored hidden.
