@@ -84,14 +84,20 @@ describe("the sidebar", () => {
     expect(link("Inbox").querySelector(".wide\\:sr-only")).toBeNull();
   });
 
-  it("shows the Set up group to owners and admins only", async () => {
+  // ADR 0050: one Settings door (Admissions, Flows, Rules, Account are tabs behind it), lit on each of those pages
+  it("shows the Settings door to owners and admins only, lit on every settings page", async () => {
     await render(<Sidebar />);
-    expect(link("Admissions settings")).toBeDefined();
+    expect(link("Settings")).toBeDefined();
+    for (const p of ["/admissions-settings", "/flows", "/automations/new", "/settings"]) {
+      pathname = p;
+      await render(<Sidebar key={p} />);
+      expect(link("Settings").getAttribute("aria-current")).toBe("page");
+    }
     for (const r of ["agent", "viewer"]) {
       role = r;
       await render(<Sidebar key={r} />);
       expect(container.textContent).not.toContain("Set up");
-      expect(link("Account settings")).toBeUndefined();
+      expect(link("Settings")).toBeUndefined();
       expect(link("Pipeline")).toBeDefined();
     }
   });

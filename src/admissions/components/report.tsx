@@ -78,7 +78,7 @@ export function ReportScreen() {
       <div className="flex flex-wrap items-end gap-[var(--space-3)]">
         <PageHead
           eyebrow={data ? `Leads · ${format(data.from, "d MMM")} – ${format(data.to, "d MMM yyyy")} · ${data.leads} leads` : "Leads"}
-          title="Report"
+          title="Insights"
           purpose={data?.headline ?? "Where families drop out, which sources bring admissions, and why leads are lost."}
         />
         <span className="grow" />

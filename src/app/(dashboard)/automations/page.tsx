@@ -1,6 +1,7 @@
 "use client"
 
 import { PageHead } from "@/admissions/components/page-head";
+import { SectionTabs } from "@/admissions/components/section-tabs";
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -163,6 +164,7 @@ export default function AutomationsPage() {
 
   return (
     <div className="space-y-6">
+      <SectionTabs set="settings" />
       <div className="flex items-center justify-between">
         <div>
           <PageHead eyebrow="Setup" title={t("title")} purpose={t("subtitle")} />

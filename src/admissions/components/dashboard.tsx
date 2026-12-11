@@ -95,7 +95,7 @@ export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
     <div className="grid min-w-0 gap-[var(--space-4)]">
       <PageHead
         eyebrow={`Admissions · ${format(new Date(), "EEE d MMM")}`}
-        title="Dashboard"
+        title="Insights"
         purpose={data?.takeaway ?? "This week in admissions: who needs a call, who is visiting, and how the funnel is moving."}
       />
       {failed ? (

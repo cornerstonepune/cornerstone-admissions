@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SectionTabs } from "@/admissions/components/section-tabs";
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
@@ -38,13 +39,16 @@ const REALTIME_DEBOUNCE_MS = 2_000
 // Admissions first (ADR 0037); upstream's WhatsApp overview below it, mounted only when opened.
 export default function DashboardPage() {
   return (
-    <AdmissionsDashboard
-      inbox={
-        <Suspense fallback={null}>
-          <DashboardPageInner />
-        </Suspense>
-      }
-    />
+    <>
+      <SectionTabs set="insights" />
+      <AdmissionsDashboard
+        inbox={
+          <Suspense fallback={null}>
+            <DashboardPageInner />
+          </Suspense>
+        }
+      />
+    </>
   )
 }
 
