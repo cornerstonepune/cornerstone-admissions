@@ -3,8 +3,16 @@
 import { PageHead } from "@/admissions/components/page-head";
 import { NewChat } from "@/admissions/components/new-chat";
 import { PhoneAlerts } from "@/admissions/components/phone-alerts";
+import {
+  ChannelTags,
+  UnlinkedList,
+  UnlinkedThread,
+  useFamilyEmailThread,
+  useInboxEmail,
+  type Channel,
+} from "@/admissions/components/inbox-email";
 
-import { Suspense, useState, useCallback, useEffect, useRef } from "react";
+import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -591,15 +599,48 @@ function InboxPageInner() {
   // before, unchanged.
   const hasActiveConv = !!activeConversation;
 
+  // admissions@ email (ADR 0054): one thread per family, WhatsApp and email together; unknown senders under Not linked.
+  const [channel, setChannel] = useState<Channel>("all");
+  const [activeParty, setActiveParty] = useState<string | null>(null);
+  const inboxEmail = useInboxEmail(resyncToken);
+  const emailIds = useMemo(() => new Set(inboxEmail.emailAt.keys()), [inboxEmail.emailAt]);
+  const activeSender = inboxEmail.unlinked.find((u) => u.party === activeParty) ?? null;
+  const lastWhatsAppAt = messages.length ? messages[messages.length - 1].created_at : null;
+  const familyEmail = useFamilyEmailThread({
+    conversationId: activeConversation?.id ?? null,
+    contactEmail: activeContact?.email?.trim() || null,
+    lastWhatsAppAt,
+    hasPhone: Boolean(activeContact?.phone),
+    resyncToken,
+    onSent: inboxEmail.reload,
+  });
+  const showUnlinked = channel === "unlinked";
+
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
       <div className="shrink-0 border-b border-border px-[var(--space-3)] pt-[var(--space-2)]">
         <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
-          <PageHead eyebrow="Daily work" title="Inbox" purpose="Every WhatsApp conversation with parents. Pick one to read and reply." />
+          <PageHead
+            eyebrow="Daily work"
+            title="Inbox"
+            purpose="Every message from parents, on WhatsApp and to admissions@, one thread per family. Pick one to read and reply."
+          />
           <div className="flex flex-wrap items-center gap-[var(--space-2)]">
             <PhoneAlerts />
             <NewChat />
           </div>
+        </div>
+        <div className="pb-[var(--space-2)]">
+          <ChannelTags
+            value={channel}
+            onChange={(c) => {
+              setChannel(c);
+              setActiveParty(null);
+            }}
+            all={conversations.length}
+            email={conversations.filter((c) => emailIds.has(c.id)).length}
+            unlinked={inboxEmail.unlinked.length}
+          />
         </div>
       </div>
       {/* WhatsApp connection banner — in the flex column, not absolute,
@@ -620,9 +661,13 @@ function InboxPageInner() {
         <div
           className={cn(
             "flex h-full min-w-0 flex-1 lg:flex-none",
-            hasActiveConv ? "hidden lg:flex" : "flex",
+            (showUnlinked ? activeSender : hasActiveConv) ? "hidden lg:flex" : "flex",
           )}
         >
+          {showUnlinked ? (
+            <UnlinkedList senders={inboxEmail.unlinked} active={activeParty} onSelect={setActiveParty} />
+          ) : null}
+          <div className={showUnlinked ? "hidden" : "contents"}>
           <ConversationList
             activeConversationId={activeConversation?.id ?? null}
             onSelect={handleSelectConversation}
@@ -630,7 +675,10 @@ function InboxPageInner() {
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
+            onlyIds={channel === "email" ? emailIds : null}
+            emailAt={inboxEmail.emailAt}
           />
+          </div>
         </div>
 
         {/* Center panel: Message thread.
@@ -643,10 +691,37 @@ function InboxPageInner() {
             long URL in a message body) forces the flex child past
             its share and pushes the contact-sidebar panel off-screen
             on the right. Issue #165. */}
+        {showUnlinked ? (
+          <div className={cn("h-full min-w-0 flex-1 lg:flex", activeSender ? "flex" : "hidden lg:flex")}>
+            {activeSender ? (
+              <UnlinkedThread
+                key={activeSender.party}
+                sender={activeSender}
+                onBack={() => setActiveParty(null)}
+                onHidden={() => {
+                  setActiveParty(null);
+                  inboxEmail.reload();
+                }}
+                onLinked={(conversationId) => {
+                  setActiveParty(null);
+                  setChannel("all");
+                  inboxEmail.reload();
+                  router.replace(`/inbox?c=${conversationId}`);
+                  setResyncToken((n) => n + 1);
+                }}
+              />
+            ) : (
+              <p className="m-auto max-w-sm p-[var(--space-4)] text-center text-meta text-[var(--ink-muted)]">
+                Emails to admissions@ from addresses no family has. Open one and link it to its family; their next email
+                files itself.
+              </p>
+            )}
+          </div>
+        ) : null}
         <div
           className={cn(
             "flex h-full min-w-0 flex-1 lg:flex",
-            hasActiveConv ? "flex" : "hidden lg:flex",
+            showUnlinked ? "hidden" : hasActiveConv ? "flex" : "hidden lg:flex",
           )}
         >
           <MessageThread
@@ -664,6 +739,9 @@ function InboxPageInner() {
             onRefresh={handleManualRefresh}
             contactPanelOpen={contactPanelOpen}
             onToggleContactPanel={handleToggleContactPanel}
+            extraItems={familyEmail.extraItems}
+            composerHeader={familyEmail.composerHeader}
+            composer={familyEmail.composer}
           />
         </div>
 
@@ -671,7 +749,7 @@ function InboxPageInner() {
             agent hasn't collapsed it via the thread-header toggle (#258).
             Below `lg` it isn't rendered at all (`panelFits`), so the
             toggle — which is itself desktop-only — never affects it. */}
-        {contactPanelOpen && panelFits && (
+        {contactPanelOpen && panelFits && !showUnlinked && (
           <div className="hidden lg:block">
             <ContactSidebar contact={activeContact} />
           </div>

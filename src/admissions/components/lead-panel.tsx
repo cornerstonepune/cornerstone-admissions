@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MEETING_KINDS, type MeetingKind } from "@/admissions/lib/meetings";
 import { istDay } from "@/admissions/lib/conversation-extract";
-import { KeyValue, KindTile, StatusChip, Stepper, Timeline, stageColour, type Entry, type Tone } from "./parts";
+import { useFamilyComms, type TimelineEntry } from "./family-comms";
+import { KeyValue, KindTile, StatusChip, Stepper, Timeline, stageColour, type Tone } from "./parts";
 import {
   Composer,
   ConversationBody,
@@ -281,9 +282,15 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** One feed, newest first: conversations, calls logged, tasks done, stage moves, WhatsApp follow-ups sent, meetings. */
-function timeline(data: LeadDetail, list: Conversation[], retry: (id: string) => void): (Entry & { at: string })[] {
+function timeline(
+  data: LeadDetail,
+  list: Conversation[],
+  retry: (id: string) => void,
+  comms: TimelineEntry[] = [],
+): TimelineEntry[] {
   const stageName = (id: string) => data.stages.find((s) => s.id === id)?.name ?? "a stage";
-  const entries: (Entry & { at: string })[] = [
+  const entries: TimelineEntry[] = [
+    ...comms,
     ...list.map((c) => {
       const k = KINDS.find((x) => x.value === c.kind) ?? KINDS[3];
       return {
@@ -387,6 +394,9 @@ function LeadPage({
   const canDelete = useCan("edit-settings"); // admin and up (ADR 0038)
   const conversations = useConversations(leadId);
   const contactId = data?.lead.contact_id;
+  // ADR 0054: the family's WhatsApp and email on the same timeline
+  const comms = useFamilyComms(contactId, data?.lead.deal.contact?.name?.trim() || "Parent");
+  const [show, setShow] = useState<"all" | "whatsapp" | "email" | "other">("all");
   // The parent's own chat, opened or made now (nothing is sent), not the Inbox list.
   const openChat = useCallback(async () => {
     if (!contactId) return;
@@ -724,7 +734,23 @@ function LeadPage({
         {conversations.list === null ? (
           <span className="block h-4 animate-pulse rounded-[var(--radius-small)] bg-muted" />
         ) : (
-          <Timeline entries={timeline(data, list, retry)} />
+          (() => {
+            const all = timeline(data, list, retry, comms ?? []);
+            const count = (c: typeof show) => (c === "all" ? all.length : all.filter((e) => (e.channel ?? "other") === c).length);
+            const label = { all: "All", whatsapp: "WhatsApp", email: "Email", other: "Calls, meetings, steps" } as const;
+            return (
+              <>
+                <nav className="b-seg" aria-label="Show on the timeline">
+                  {(["all", "whatsapp", "email", "other"] as const).map((c) => (
+                    <button key={c} type="button" aria-pressed={show === c} onClick={() => setShow(c)}>
+                      {label[c]} <b>{count(c)}</b>
+                    </button>
+                  ))}
+                </nav>
+                <Timeline entries={show === "all" ? all : all.filter((e) => (e.channel ?? "other") === show)} />
+              </>
+            );
+          })()
         )}
       </Section>
 

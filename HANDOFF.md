@@ -2,27 +2,23 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-11 · **By:** Match admissions UI to the console (ADR 0052-0053) · **Model:** Opus 5.5
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-retm63
+**Updated:** 2026-12-11 · **By:** Bring admissions email into the portal (ADR 0054) · **Model:** Opus 5.5
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-bfdyqa
 
 ## State
-- Main 5ef1784 = PRs 136-139. Migrations 130, 131, 132 APPLIED on live (11 Dec). Deploy line sent to Nimish 14:26 UTC.
-- ADR 0053 (PR 137): grades are a fixed list (src/admissions/lib/grades.ts); `leads.daycare` yes/no beside any grade
-  (migration 131 cleaned old typed grades); lead card shows what fits, the rest behind (i); time-in-stage filter tags.
-- ADR 0052 (PR 137): menu is eight doors; Insights = one page (dashboard + period report, /report redirects);
-  Settings door with tabs Admissions / Flows / Rules / Account (src/admissions/components/section-tabs.tsx).
-- ADR 0049: meetings on the admissions@ Google Calendar (off until Google env set). ADR 0050: start a chat, chats read
-  "Parent (Child)". ADR 0051: phone alerts + installable app; VAPID keys in Vercel, then deploy once more (public key
-  is baked in at build).
+- ADR 0054: admissions@ email in the Inbox, one thread per family (WhatsApp + email), Not linked list with Link to
+  family, reply by email from admissions@, system tags, family timeline with WhatsApp + email.
+- Migration 133 `email_messages` + `link_email_sender()`; redeem_invitation counts it. db/schema.sql regenerated.
+- Cron: `runEmailSync` (src/admissions/lib/email-sync.ts) beside the calendar sync. Off until the Google key and a
+  mailbox are set (ADMISSIONS_MAILBOX, default ADMISSIONS_CALENDAR_ID).
+- Local: 300 DB tests + 2,253 unit tests pass (all migrations replayed on local Supabase via Docker Hub images).
 ## Next step
-1. After Nimish's deploy: check /pipelines, /dashboard, settings tabs live at 1440 and 390.
-2. Same console-kit pass on inbox, contacts, calendar (live probe scores).
-3. Old WhatsApp chats import: waiting on which number and how many chats.
+1. Merge on green; apply migration 133 on the hosted DB; deploy. First cron run imports 60 days of mail.
+2. Check live: an email to admissions@ shows in the Inbox within 5 minutes; a reply reaches the parent's mailbox.
 ## Blocked / open questions
-- Calendar sync: a claim stuck at 'writing' (run killed) is never retaken; stamp errors unchecked.
-- Board doesn't refresh after a lead is deleted from the panel (toast only).
+- Calendar sync (from main): a claim stuck at 'writing' is never retaken; stamp errors unchecked.
+- Numbers: migration 131 = PR 137, 132 = PR 139; ADR 0051-0053 taken by PRs 137/139.
 ## Don't repeat
-- Migration and ADR numbers collide across threads: check main and open PRs before numbering; a renumber
-  must not touch another thread's references.
+- Migration and ADR numbers collide across threads: check main and open PRs before numbering.
 - Live migrations are applied by hand; deploy only after the migration the code needs is live.
-- `visits.status` is an enum (visit_status): compare with `::text` in SQL.
+- Local Supabase in the cloud container: `sudo dockerd`, then `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npx supabase@2.113.0 db start` (ECR blocked).

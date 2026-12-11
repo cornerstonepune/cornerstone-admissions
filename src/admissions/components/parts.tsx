@@ -41,11 +41,14 @@ export function StatusNote({ tone, children }: { tone: Tone; children: ReactNode
 }
 
 /** Kind colours (GLOSSARY, ADR 0014): a lead is `child`, a visit or campus `period`, a call `note`. */
-export type Kind = "child" | "period" | "note";
+export type Kind = "child" | "period" | "note" | "email" | "whatsapp";
 const KIND: Record<Kind, string> = {
   child: "text-[var(--kind-child)] bg-[var(--kind-child-bg)]",
   period: "text-[var(--kind-period)] bg-[var(--kind-period-bg)]",
   note: "text-[var(--kind-note)] bg-[var(--kind-note-bg)]",
+  // ADR 0054: the family's messages on the timeline, in the Inbox's channel colours
+  email: "text-[var(--kind-objective)] bg-[var(--kind-objective-bg)]",
+  whatsapp: "text-[var(--state-ok)] bg-[var(--state-ok-bg)]",
 };
 
 /** Category colours from the token palette (design/tokens.css), one per stage by its position (ADR 0038): no data

@@ -128,7 +128,22 @@ interface MessageThreadProps {
    */
   contactPanelOpen?: boolean;
   onToggleContactPanel?: () => void;
+  /** Admissions (ADR 0054): the family's emails, drawn among the WhatsApp messages by time. */
+  extraItems?: ThreadExtra[];
+  /** Admissions (ADR 0054): shown above the composer (the WhatsApp / Email choice). */
+  composerHeader?: React.ReactNode;
+  /** Admissions (ADR 0054): replaces the WhatsApp composer when set (replying by email). */
+  composer?: React.ReactNode;
 }
+
+/** Something other than a WhatsApp message in the thread, at a moment in time (an email). */
+export interface ThreadExtra {
+  id: string;
+  created_at: string;
+  node: React.ReactNode;
+}
+type ThreadItem = Message | (ThreadExtra & { extra: true });
+const isExtra = (m: ThreadItem): m is ThreadExtra & { extra: true } => "extra" in m;
 
 function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslations>, locale: string): string {
   const date = new Date(dateStr);
@@ -137,8 +152,8 @@ function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslatio
   return date.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" });
 }
 
-function groupMessagesByDate(messages: Message[]) {
-  const groups: { date: string; messages: Message[] }[] = [];
+function groupMessagesByDate(messages: ThreadItem[]) {
+  const groups: { date: string; messages: ThreadItem[] }[] = [];
   let currentDate = "";
 
   for (const msg of messages) {
@@ -187,6 +202,9 @@ export function MessageThread({
   onRefresh,
   contactPanelOpen,
   onToggleContactPanel,
+  extraItems,
+  composerHeader,
+  composer,
 }: MessageThreadProps) {
   const t = useTranslations("Inbox.messageThread");
   const locale = useLocale();
@@ -574,7 +592,7 @@ export function MessageThread({
       return;
     }
     el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, extraItems]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string) => {
@@ -993,7 +1011,12 @@ export function MessageThread({
   }
 
   const displayName = familyLabel({ ...contact, name: contact.name || contactHandle(contact) });
-  const messageGroups = groupMessagesByDate(messages);
+  const threadItems: ThreadItem[] = extraItems?.length
+    ? [...messages, ...extraItems.map((x) => ({ ...x, extra: true as const }))].sort((a, b) =>
+        a.created_at.localeCompare(b.created_at),
+      )
+    : messages;
+  const messageGroups = groupMessagesByDate(threadItems);
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1200,7 +1223,7 @@ export function MessageThread({
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : threadItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
@@ -1231,7 +1254,9 @@ export function MessageThread({
                 </div>
                 {/* Messages */}
                 <div className="space-y-2">
-                  {group.messages.map((msg) => {
+                  {group.messages.map((item) => {
+                    if (isExtra(item)) return <div key={item.id}>{item.node}</div>;
+                    const msg = item;
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;
@@ -1299,7 +1324,8 @@ export function MessageThread({
       />
 
       {/* Composer */}
-      <MessageComposer
+      {composerHeader}
+      {composer ?? <MessageComposer
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}
@@ -1308,7 +1334,7 @@ export function MessageThread({
         onOpenTemplates={handleOpenTemplates}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
-      />
+      />}
 
       <TemplatePicker
         open={templateModalOpen}

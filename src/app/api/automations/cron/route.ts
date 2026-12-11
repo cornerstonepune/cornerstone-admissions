@@ -12,6 +12,7 @@ import { runFollowUps } from '@/admissions/lib/follow-ups'
 import { runVisitReminders } from '@/admissions/lib/booking'
 import { runConversationJobs } from '@/admissions/lib/conversations'
 import { runCalendarSync } from '@/admissions/lib/google-calendar'
+import { runEmailSync } from '@/admissions/lib/email-sync'
 
 // Conversation jobs (ADR 0039) can upload a recording to Sarvam and wait on Claude.
 export const maxDuration = 300
@@ -53,6 +54,8 @@ export async function GET(request: Request) {
   const visitReminders = await runVisitReminders()
   // Every meeting on the admissions Google Calendar with its guests (ADR 0049). Never throws.
   const calendar = await runCalendarSync()
+  // admissions@ email into the Inbox, filed under each family (ADR 0054). Never throws.
+  const email = await runEmailSync()
   // Admissions conversation log (ADR 0039): transcribe and analyse what the upload and the panel didn't finish.
   // Its failure must not stop the automations below.
   const conversations = await runConversationJobs().catch((e: unknown) => ({
@@ -69,7 +72,7 @@ export async function GET(request: Request) {
     .limit(50)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, followUps, visitReminders, calendar, conversations })
+  if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued, followUps, visitReminders, calendar, email, conversations })
 
   let processed = 0
   for (const row of due) {
@@ -93,5 +96,5 @@ export async function GET(request: Request) {
     processed++
   }
 
-  return NextResponse.json({ processed, expired, requeued, followUps, visitReminders, calendar, conversations })
+  return NextResponse.json({ processed, expired, requeued, followUps, visitReminders, calendar, email, conversations })
 }
