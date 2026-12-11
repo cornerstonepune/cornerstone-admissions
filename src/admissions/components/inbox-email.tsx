@@ -2,11 +2,12 @@
 // admissions@ email in the Inbox (ADR 0054): one thread per family, WhatsApp and email together. This file holds the
 // email parts the Inbox page and the family page compose: the filter tags, an email card, the reply-by-email composer,
 // and the "Not linked" list with Link to family. Nothing here sends without a press of Send, and only to one parent.
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Link2, Mail, MessageCircle, Paperclip, Plus, Send, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown, Link2, Mail, MessageCircle, Paperclip, Plus, Send, X } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_TAGS } from "@/admissions/lib/email-tags";
+import { shortWhen } from "@/admissions/lib/short-when";
 
 export interface EmailRow {
   id: string;
@@ -31,7 +32,17 @@ export const EMAIL_SELECT =
   "id, conversation_id, contact_id, direction, from_email, from_name, party_email, to_emails, subject, body_text, " +
   "quoted_text, attachments, tags, sent_at, sent_by, read_at";
 
-export type Channel = "all" | "email" | "unlinked";
+export type Channel = "all" | "whatsapp" | "email" | "unlinked";
+
+/**
+ * Not linked, but almost never a parent: the school's own staff, no-reply and list/notification boxes. Kept out of
+ * the Not linked count and list by default, one press away under "Staff and system mail" (Inbox redesign, 11 Dec).
+ */
+const SCHOOL_DOMAIN = /@([a-z0-9-]+\.)*cornerstoneschool\.in$/i;
+// no-reply / newsletter / notification(s) anywhere in the name; plain role boxes only as the whole name
+const SYSTEM_BOX =
+  /^(.*[+._-])?(no[-_]?reply|do[-_]?not[-_]?reply|newsletters?|notifications?|mailer-daemon|bounces?)([+._-].*)?@|^(news|marketing|alerts?|updates|digest|notify|mailer)@/i;
+export const isQuietSender = (party: string) => SCHOOL_DOMAIN.test(party) || SYSTEM_BOX.test(party);
 
 export interface UnlinkedSender {
   party: string;
@@ -135,32 +146,75 @@ export function useInboxEmail(resyncToken = 0) {
   return { emailAt, unlinked, reload };
 }
 
+/**
+ * Families with WhatsApp in their thread, for the WhatsApp filter. A family with no email is a WhatsApp thread; for
+ * the few who also emailed, one look at messages says whether any WhatsApp is there too.
+ */
+export function useWhatsAppIds(conversationIds: string[], emailIds: Set<string>, resyncToken = 0) {
+  const [withChat, setWithChat] = useState<Set<string>>(new Set());
+  const mixed = useMemo(() => [...emailIds].sort(), [emailIds]);
+  const key = mixed.join(",");
+  useEffect(() => {
+    if (!mixed.length) return;
+    let live = true;
+    // one row per family (a busy chat must not use up the API's row cap and hide the others)
+    const db = createClient();
+    void Promise.all(
+      mixed.map((id) =>
+        db
+          .from("messages")
+          .select("conversation_id")
+          .eq("conversation_id", id)
+          .limit(1)
+          .then(({ data }) => (data?.length ? id : null)),
+      ),
+    ).then((ids) => {
+      if (live) setWithChat(new Set(ids.filter((x): x is string => Boolean(x))));
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `mixed`
+  }, [key, resyncToken]);
+  return useMemo(() => new Set(conversationIds.filter((id) => !emailIds.has(id) || withChat.has(id))), [conversationIds, emailIds, withChat]);
+}
+
 /** The Inbox's filter tags: All, Email (families who emailed), Not linked. Counts on each. */
 export function ChannelTags({
   value,
   onChange,
   all,
+  whatsapp,
   email,
   unlinked,
 }: {
   value: Channel;
   onChange: (c: Channel) => void;
   all: number;
+  whatsapp: number;
   email: number;
   unlinked: number;
 }) {
   const tag = (c: Channel, label: ReactNode, n: number) => (
-    <button type="button" aria-pressed={value === c} onClick={() => onChange(c)}>
+    <button type="button" aria-pressed={value === c} onClick={() => onChange(c)} className="max-sm:flex-1 max-sm:justify-center max-sm:px-[var(--space-1)]">
       {label} <b>{n}</b>
     </button>
   );
   return (
-    <nav className="b-seg" aria-label="Show" data-block="ChannelTags">
-      {tag("all", "All families", all)}
+    <nav className="b-seg max-sm:w-full" aria-label="Show" data-block="ChannelTags">
+      {tag("all", "All", all)}
+      {tag(
+        "whatsapp",
+        <>
+          <MessageCircle data-icon aria-hidden className="size-3.5 text-[var(--state-ok)] max-sm:hidden" />
+          WhatsApp
+        </>,
+        whatsapp,
+      )}
       {tag(
         "email",
         <>
-          <Mail data-icon aria-hidden className="size-3.5 text-[var(--kind-objective)]" />
+          <Mail data-icon aria-hidden className="size-3.5 text-[var(--kind-objective)] max-sm:hidden" />
           Email
         </>,
         email,
@@ -185,6 +239,7 @@ export function EmailCard({
   const [quoted, setQuoted] = useState(false);
   const out = email.direction === "out";
   const who = out ? "Email to parent" : `Email from ${email.from_name ?? email.from_email}`;
+  const address = out ? email.party_email : email.from_email;
   const free = EMAIL_TAGS.filter((t) => !email.tags.includes(t));
   return (
     <article
@@ -192,13 +247,12 @@ export function EmailCard({
       data-direction={email.direction}
       className={`grid max-w-[78%] shrink-0 gap-[var(--space-1)] rounded-[var(--radius-card)] border border-[var(--line)] border-l-4 border-l-[var(--kind-objective)] bg-card px-[var(--space-3)] py-[var(--space-2)] shadow-sm max-wide:max-w-full ${out ? "ml-auto" : ""}`}
     >
-      <header className="flex flex-wrap items-center gap-x-[var(--space-2)] gap-y-1 text-meta text-[var(--ink-muted)]">
-        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-[var(--space-1)] text-label font-semibold text-[var(--kind-objective)]">
-          <Mail aria-hidden className="size-3 shrink-0" />
-          Email
-        </span>
-        <b className="font-semibold text-[var(--ink)]">{who}</b>
-        <span className="break-all">{out ? email.party_email : email.from_email}</span>
+      {/* one line: envelope + who (address on hover) + when; the card's purple edge already says "email" */}
+      <header className="flex items-center gap-[var(--space-1)] text-meta text-[var(--ink-muted)]">
+        <Mail aria-label="Email" className="size-3.5 shrink-0 text-[var(--kind-objective)]" />
+        <b className="min-w-0 truncate font-semibold text-[var(--ink)]" title={address}>
+          {who}
+        </b>
         <time className="ml-auto whitespace-nowrap tabular-nums" dateTime={email.sent_at}>
           {when(email.sent_at)}
         </time>
@@ -233,9 +287,9 @@ export function EmailCard({
           ))}
         </div>
       ) : null}
-      {(email.tags.length || (!out && canEdit) || onReply) ? (
+      {((onTags && (email.tags.length || (!out && canEdit))) || (onReply && !out)) ? (
         <footer className="flex flex-wrap items-center gap-1">
-          {email.tags.map((t) => (
+          {(onTags ? email.tags : []).map((t) => (
             <span key={t} className="inline-flex items-center gap-0.5 rounded-full bg-[var(--surface)] px-2 text-label font-semibold text-[var(--ink-muted)]">
               {t}
               {canEdit && onTags ? (
@@ -332,7 +386,7 @@ export function ChannelSwitch({
   whatsappOff?: string | null;
 }) {
   return (
-    <div data-block="ChannelSwitch" className="flex flex-wrap items-center gap-[var(--space-2)] border-t border-[var(--line)] bg-[var(--ground)] px-[var(--space-3)] pt-[var(--space-2)]">
+    <div data-block="ChannelSwitch" className="flex min-w-0 items-center gap-[var(--space-2)] border-t-2 border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-3)] pt-[var(--space-1)]">
       <span className="text-meta font-semibold text-[var(--ink)]">Reply by</span>
       <nav className="b-seg shrink-0" aria-label="Reply by">
         <button type="button" aria-pressed={value === "whatsapp"} disabled={Boolean(whatsappOff)} onClick={() => onChange("whatsapp")}>
@@ -344,7 +398,9 @@ export function ChannelSwitch({
           Email
         </button>
       </nav>
-      <span className="min-w-0 text-meta text-[var(--ink-muted)]">{whatsappOff ?? emailOff ?? note}</span>
+      <span className="min-w-0 truncate text-meta text-[var(--ink-muted)] max-sm:hidden" title={whatsappOff ?? emailOff ?? note ?? undefined}>
+        {whatsappOff ?? emailOff ?? note}
+      </span>
     </div>
   );
 }
@@ -406,20 +462,23 @@ export function EmailComposer({
     }
   };
   const subjectLine = replyTo ? `Re: ${replyTo.subject.replace(/^re:\s*/i, "") || "Your message"}` : null;
+  // grows with the text, from one line up to about eight, like WhatsApp's box (Inbox redesign: composer was too tall)
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
   return (
-    <form data-block="EmailComposer" onSubmit={send} className="grid gap-[var(--space-1)] bg-[var(--ground)] px-[var(--space-3)] pb-[var(--space-3)] pt-[var(--space-1)]">
-      <p className="m-0 flex flex-wrap items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
-        <span>
+    <form data-block="EmailComposer" onSubmit={send} className="grid gap-[var(--space-1)] bg-[var(--ground)] px-[var(--space-3)] pb-[var(--space-2)] pt-[var(--space-1)]">
+      <p className="m-0 flex min-w-0 items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
+        <span className="min-w-0 truncate">
           To <b className="font-semibold text-[var(--ink)]">{toLabel}</b>
-          {subjectLine ? (
-            <>
-              {" "}
-              · {subjectLine}
-            </>
-          ) : null}
+          {subjectLine ? <> · {subjectLine}</> : null}
         </span>
         {replyTo && onClearReply ? (
-          <button type="button" className="text-[var(--action)]" onClick={onClearReply}>
+          <button type="button" className="shrink-0 whitespace-nowrap text-[var(--action)]" onClick={onClearReply}>
             New subject
           </button>
         ) : null}
@@ -434,14 +493,6 @@ export function EmailComposer({
           className="h-[var(--tap)] rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body"
         />
       ) : null}
-      <textarea
-        aria-label="Email"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={2}
-        placeholder="Write the email…"
-        className="min-h-[calc(var(--tap)*2)] resize-y rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] p-[var(--space-2)] text-body"
-      />
       {files.length ? (
         <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
           {files.map((f, i) => (
@@ -456,18 +507,13 @@ export function EmailComposer({
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <button type="submit" className="b-act b-act-primary" data-action="send" disabled={busy || !text.trim() || tooBig}>
-          <span className="b-act-i">
-            <Send data-icon aria-hidden />
-          </span>
-          {busy ? "Sending…" : "Send email"}
-        </button>
-        <label className="b-act cursor-pointer" data-action="upload">
+      {/* one row: Attach, the box, Send */}
+      <div className="flex items-end gap-[var(--space-1)]">
+        <label className="b-act shrink-0 cursor-pointer" data-action="upload" title="Attach files: up to 5, 4 MB together">
           <span className="b-act-i">
             <Paperclip data-icon aria-hidden />
           </span>
-          Attach
+          <span className="max-sm:sr-only">Attach</span>
           <input
             type="file"
             multiple
@@ -478,10 +524,33 @@ export function EmailComposer({
             }}
           />
         </label>
-        <span className={`text-meta ${tooBig ? "font-semibold text-[var(--state-late)]" : "text-[var(--ink-muted)]"}`}>
-          {tooBig ? `Files are ${kb(total)}; up to 4 MB together.` : "From admissions@ to this parent only. Up to 5 files, 4 MB."}
-        </span>
+        <textarea
+          aria-label="Email"
+          value={text}
+          ref={box}
+          onChange={(e) => setText(e.target.value)}
+          rows={1}
+          placeholder="Write the email…"
+          className="max-h-48 min-h-[var(--tap)] min-w-0 flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] py-[var(--space-1)] text-body leading-relaxed"
+        />
+        <button
+          type="submit"
+          className="b-act b-act-primary shrink-0"
+          data-action="send"
+          disabled={busy || !text.trim() || tooBig}
+          title="Goes from admissions@ to this parent only"
+        >
+          <span className="b-act-i">
+            <Send data-icon aria-hidden />
+          </span>
+          <span className="max-sm:sr-only">{busy ? "Sending…" : "Send email"}</span>
+        </button>
       </div>
+      {tooBig ? (
+        <p role="alert" className="m-0 text-meta font-semibold text-[var(--state-late)]">
+          Files are {kb(total)}; up to 4 MB together.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="m-0 text-meta font-semibold text-[var(--state-late)]">
           {error}
@@ -595,41 +664,63 @@ export function UnlinkedList({
   active: string | null;
   onSelect: (party: string) => void;
 }) {
+  const [showQuiet, setShowQuiet] = useState(false);
+  const people = senders.filter((s) => !isQuietSender(s.party));
+  const quiet = senders.filter((s) => isQuietSender(s.party));
+  const row = (s: UnlinkedSender) => (
+    <button
+      key={s.party}
+      type="button"
+      onClick={() => onSelect(s.party)}
+      title={s.party}
+      className={`grid w-full gap-0.5 border-b border-l-4 border-b-[var(--line)] px-3 py-2.5 text-left ${active === s.party ? "border-l-[var(--action)] bg-[var(--action-soft)]" : "border-l-transparent hover:bg-muted/50"}`}
+    >
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={`min-w-0 truncate text-body text-foreground ${s.unread ? "font-semibold" : "font-medium"}`}>
+          {s.name ?? s.party}
+          {s.count > 1 ? <span className="ml-1 font-normal text-muted-foreground">{s.count}</span> : null}
+        </span>
+        <time
+          className={`shrink-0 whitespace-nowrap text-caption tabular-nums ${s.unread ? "font-semibold text-[var(--state-ok)]" : "text-muted-foreground"}`}
+          dateTime={s.latest.sent_at}
+        >
+          {shortWhen(s.latest.sent_at)}
+        </time>
+      </span>
+      <span className="flex min-w-0 items-center gap-1 text-meta text-muted-foreground">
+        <Mail aria-hidden className="size-3 shrink-0 text-[var(--kind-objective)]" />
+        <span className="min-w-0 flex-1 truncate">
+          <span className="text-foreground">{s.latest.subject || "(no subject)"}</span>
+          {gist(s.latest.body_text) ? ` · ${gist(s.latest.body_text)}` : ""}
+        </span>
+        {s.unread ? <span aria-label="unread" className="size-2 shrink-0 rounded-full bg-[var(--state-ok)]" /> : null}
+      </span>
+    </button>
+  );
   return (
     <div data-block="UnlinkedList" className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto bg-card">
-      {senders.length === 0 ? (
+      {people.length === 0 ? (
         <p className="m-0 px-[var(--space-3)] py-[var(--space-5)] text-center text-meta text-[var(--ink-muted)]">
-          Every email is filed under its family. New senders land here until you link them.
+          Every email from a parent is filed under its family. New senders land here until you link them.
         </p>
       ) : (
-        senders.map((s) => (
-          <button
-            key={s.party}
-            type="button"
-            onClick={() => onSelect(s.party)}
-            title={s.party}
-            className={`grid w-full gap-0.5 border-b border-[var(--line)] px-[var(--space-3)] py-[var(--space-2)] text-left hover:bg-muted/50 ${active === s.party ? "border-l-2 border-l-primary bg-muted/70" : ""}`}
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className={`min-w-0 truncate text-sm text-foreground ${s.unread ? "font-semibold" : "font-medium"}`}>
-                {s.name ?? s.party}
-                {s.count > 1 ? <span className="ml-1 font-normal text-muted-foreground">{s.count}</span> : null}
-              </span>
-              <time className="shrink-0 text-xs text-muted-foreground" dateTime={s.latest.sent_at}>
-                {when(s.latest.sent_at)}
-              </time>
-            </span>
-            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-              <Mail aria-hidden className="size-3 shrink-0 text-[var(--kind-objective)]" />
-              <span className="min-w-0 flex-1 truncate">
-                <span className="text-foreground">{s.latest.subject || "(no subject)"}</span>
-                {gist(s.latest.body_text) ? ` · ${gist(s.latest.body_text)}` : ""}
-              </span>
-              {s.unread ? <span aria-label="unread" className="size-2 shrink-0 rounded-full bg-primary" /> : null}
-            </span>
-          </button>
-        ))
+        people.map(row)
       )}
+      {quiet.length ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={showQuiet}
+            onClick={() => setShowQuiet((v) => !v)}
+            className="flex w-full items-center gap-[var(--space-1)] border-b border-[var(--line)] bg-[var(--surface)] px-[var(--space-3)] py-[var(--space-1)] text-left text-meta font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            <ChevronDown aria-hidden className={`size-3.5 shrink-0 transition-transform ${showQuiet ? "" : "-rotate-90"}`} />
+            <span title="Our own staff, no-reply and notification mail. Open one to link or hide it.">Staff and system mail</span>
+            <b className="font-normal tabular-nums">{quiet.length}</b>
+          </button>
+          {showQuiet ? quiet.map(row) : null}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -666,6 +757,7 @@ export function UnlinkedThread({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
+  const [more, setMore] = useState(false);
 
   // the parent renders this with key={sender.party}, so a new sender starts with fresh state
   useEffect(() => {
@@ -759,6 +851,26 @@ export function UnlinkedThread({
 
   const best = sug?.suggestions[0] ?? null;
   const term = q.trim();
+  const others = (
+    <>
+      <input
+        aria-label="Find a family by parent, child or phone"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={best ? "Someone else? Find a family" : "Find a family: parent, child or phone"}
+        className="h-[var(--tap)] min-w-0 flex-1 basis-48 rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body"
+      />
+      <button type="button" className="b-act shrink-0" data-action="make" disabled={busy} onClick={() => setMaking((m) => !m)}>
+        <span className="b-act-i">
+          <Plus data-icon aria-hidden />
+        </span>
+        New family
+      </button>
+      <button type="button" className="b-act shrink-0" disabled={busy} title="Vendors, newsletters, staff. Stays in Gmail." onClick={hide}>
+        Not a parent
+      </button>
+    </>
+  );
 
   return (
     <section data-block="UnlinkedThread" className="flex min-w-0 flex-1 flex-col bg-[var(--surface)]">
@@ -774,16 +886,19 @@ export function UnlinkedThread({
         </div>
       </header>
 
-      {/* Which family is this? One slim bar: the best guess, a search, a new family, or hide. */}
-      <div data-block="LinkBar" className="relative grid gap-[var(--space-1)] border-b border-[var(--line)] bg-[var(--state-late-bg)] px-[var(--space-3)] py-[var(--space-2)]">
-        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-          <b className="text-meta font-semibold text-[var(--state-late)]">Not linked to a family</b>
+      {/* Which family is this? One slim bar: the best guess first; a search, a new family, or hide beside it on a
+          wide screen, behind "Other" on a phone so the bar stays one row. */}
+      <div data-block="LinkBar" className="relative grid gap-[var(--space-1)] border-b border-[var(--line)] bg-[var(--state-late-bg)] px-[var(--space-3)] py-[var(--space-1)]">
+        <div className="flex min-w-0 items-center gap-[var(--space-2)]">
+          <b className="shrink-0 text-meta font-semibold text-[var(--state-late)]">
+            Not linked<span className="max-sm:hidden"> to a family</span>
+          </b>
           {sug === null ? (
             <span className="inline-block h-4 w-40 animate-pulse rounded-[var(--radius-small)] bg-muted" />
           ) : best ? (
             <button
               type="button"
-              className="b-act b-act-primary"
+              className="b-act b-act-primary min-w-0"
               data-action="take"
               disabled={busy}
               title={best.reason}
@@ -792,26 +907,21 @@ export function UnlinkedThread({
               <span className="b-act-i">
                 <Link2 data-icon aria-hidden />
               </span>
-              Link to {best.label}
+              <span className="truncate">Link to {best.label}</span>
             </button>
           ) : null}
-          <input
-            aria-label="Find a family by parent, child or phone"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={best ? "Someone else? Find a family" : "Find a family: parent, child or phone"}
-            className="h-[var(--tap)] min-w-0 flex-1 basis-48 rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body"
-          />
-          <button type="button" className="b-act" data-action="make" disabled={busy} onClick={() => setMaking((m) => !m)}>
-            <span className="b-act-i">
-              <Plus data-icon aria-hidden />
-            </span>
-            New family
+          <button
+            type="button"
+            className="b-act ml-auto shrink-0 lg:hidden"
+            aria-expanded={more}
+            onClick={() => setMore((m) => !m)}
+          >
+            {best ? "Other" : "Link"}
+            <ChevronDown aria-hidden className={`size-3.5 transition-transform ${more ? "rotate-180" : ""}`} />
           </button>
-          <button type="button" className="b-act" disabled={busy} title="Vendors, newsletters, staff. Stays in Gmail." onClick={hide}>
-            Not a parent
-          </button>
+          <div className="hidden min-w-0 flex-1 items-center gap-[var(--space-2)] lg:flex">{others}</div>
         </div>
+        {more ? <div className="flex flex-wrap items-center gap-[var(--space-2)] lg:hidden">{others}</div> : null}
         {best ? <p className="m-0 hidden text-caption text-[var(--ink-muted)] sm:block">{best.reason}{best.grade ? ` · ${best.grade}` : ""}. Linking saves this address, so their next email files itself.</p> : null}
         {term.length >= 2 ? (
           <div className="grid gap-1">
@@ -853,6 +963,7 @@ export function UnlinkedThread({
           <EmailCard key={e.id} email={e} />
         ))}
       </div>
+      <div className="border-t-2 border-[var(--line-control)]" />
       <EmailComposer
         conversationId={null}
         replyTo={lastIn}

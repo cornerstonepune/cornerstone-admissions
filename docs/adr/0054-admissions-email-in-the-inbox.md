@@ -52,3 +52,13 @@ system tags it, and each family page shows the whole history. Mock and self-crit
 - Mail from system senders (no-reply, mailer-daemon) and lists (List-Unsubscribe, List-Id, bulk) is stored but
   hidden, untagged and read, unless the address is a family's. Staff mail stays visible (forwards, web forms).
 - Large sends (files) go through Gmail's upload endpoint.
+
+## Amendment 2, 11 Dec 2026 (Inbox redesign, Nimish's "too crowded" review)
+
+- Filter tags are All / WhatsApp / Email / Not linked. WhatsApp = families with any WhatsApp in their thread.
+- Staff (@cornerstoneschool.in), no-reply and notification senders stay in Not linked but under a folded
+  "Staff and system mail" group, outside the count. Staff mail is not hidden outright (forwards, web forms).
+- Machine tags show only in a family thread, where staff can change them; never on Not linked mail.
+- The email composer is one row (Attach, a box that grows, Send) under the "Reply by" switch; list times read
+  "2:33 pm / Yesterday / Tue / 9 Dec" (India time); a row carries one mark at most (the unread count).
+- Blocked or not-installed phone alerts are a short button in the page head; the how-to opens on press.

@@ -7,8 +7,10 @@ import {
   ChannelTags,
   UnlinkedList,
   UnlinkedThread,
+  isQuietSender,
   useFamilyEmailThread,
   useInboxEmail,
+  useWhatsAppIds,
   type Channel,
 } from "@/admissions/components/inbox-email";
 
@@ -617,6 +619,10 @@ function InboxPageInner() {
   });
   const showUnlinked = channel === "unlinked";
   const emailFamilies = conversations.filter((c) => emailIds.has(c.id)).length;
+  const conversationIds = useMemo(() => conversations.map((c) => c.id), [conversations]);
+  const whatsappIds = useWhatsAppIds(conversationIds, emailIds, resyncToken);
+  // staff, no-reply and notification senders sit one press away inside Not linked, never in its count
+  const unlinkedPeople = inboxEmail.unlinked.filter((u) => !isQuietSender(u.party)).length;
 
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
@@ -636,8 +642,9 @@ function InboxPageInner() {
               setActiveParty(null);
             }}
             all={conversations.length}
-            email={emailFamilies + inboxEmail.unlinked.length}
-            unlinked={inboxEmail.unlinked.length}
+            whatsapp={whatsappIds.size}
+            email={emailFamilies + unlinkedPeople}
+            unlinked={unlinkedPeople}
           />
           <div className="ml-auto flex flex-wrap items-center gap-[var(--space-2)]">
             <PhoneAlerts />
@@ -666,7 +673,7 @@ function InboxPageInner() {
             (showUnlinked ? activeSender : hasActiveConv) ? "hidden lg:flex" : "flex",
           )}
         >
-          {channel === "email" && inboxEmail.unlinked.length ? (
+          {channel === "email" && unlinkedPeople ? (
             <button
               type="button"
               className="flex shrink-0 items-center gap-[var(--space-1)] border-b border-[var(--line)] bg-[var(--state-late-bg)] px-[var(--space-3)] py-[var(--space-1)] text-left text-meta"
@@ -677,7 +684,7 @@ function InboxPageInner() {
             >
               <span className="size-2 shrink-0 rounded-full bg-[var(--state-late)]" />
               <b className="font-semibold text-[var(--ink)]">
-                {inboxEmail.unlinked.length} {inboxEmail.unlinked.length === 1 ? "sender" : "senders"} not linked to a family
+                {unlinkedPeople} {unlinkedPeople === 1 ? "sender" : "senders"} not linked to a family
               </b>
               <span className="ml-auto text-[var(--action)]">Open</span>
             </button>
@@ -693,7 +700,7 @@ function InboxPageInner() {
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
-            onlyIds={channel === "email" ? emailIds : null}
+            onlyIds={channel === "email" ? emailIds : channel === "whatsapp" ? whatsappIds : null}
             emailAt={inboxEmail.emailAt}
           />
           </div>
