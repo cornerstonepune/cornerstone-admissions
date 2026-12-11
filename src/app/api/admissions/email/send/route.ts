@@ -1,5 +1,6 @@
 // POST /api/admissions/email/send — a staff member's email to one parent, from admissions@ (ADR 0054). Agent and up.
 // { conversation_id, text, reply_to_id?, subject? } for a family, or { reply_to_id, text } for a "Not linked" email.
+// JSON, or multipart form data with the same fields plus up to 5 `files` (4 MB in all) attached to the email.
 // Goes to exactly one address: the parent's (the email replied to, else the family's address on file). Never bulk.
 // The caller's own RLS reads every row first, so nobody sends from another account's thread.
 import { randomUUID } from "node:crypto";
@@ -9,9 +10,19 @@ import { requireRole, toErrorResponse, type AccountContext } from "@/lib/auth/ac
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { isUuid } from "@/lib/api/v1/pagination";
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
-import { replySubject } from "@/admissions/lib/email-parse";
+import { attachmentsOf, replySubject } from "@/admissions/lib/email-parse";
 import { bumpConversation, mailboxAccount } from "@/admissions/lib/email-sync";
-import { buildRaw, Gmail, isOneAddress, mailboxConfig } from "@/admissions/lib/gmail";
+import {
+  ATTACH_MAX_BYTES,
+  ATTACH_MAX_FILES,
+  buildRaw,
+  Gmail,
+  isOneAddress,
+  mailboxConfig,
+  safeFilename,
+  safeMime,
+  type OutgoingAttachment,
+} from "@/admissions/lib/gmail";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -28,7 +39,21 @@ export async function POST(request: Request) {
   const limit = checkRateLimit(`admissions-email-send:${ctx.userId}`, RATE_LIMITS.adminAction);
   if (!limit.success) return rateLimitResponse(limit);
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  let body: Record<string, unknown> | null = null;
+  const files: OutgoingAttachment[] = [];
+  if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    const form = await request.formData().catch(() => null);
+    if (!form) return bad("Couldn't read the email.");
+    body = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
+    const picked = form.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
+    if (picked.length > ATTACH_MAX_FILES) return bad(`Attach at most ${ATTACH_MAX_FILES} files.`);
+    if (picked.reduce((n, f) => n + f.size, 0) > ATTACH_MAX_BYTES) return bad("The files are over 4 MB together. Send fewer or smaller files.", 413);
+    for (const f of picked) {
+      files.push({ filename: safeFilename(f.name), mime: safeMime(f.type), data: Buffer.from(await f.arrayBuffer()) });
+    }
+  } else {
+    body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  }
   const text = str(body?.text);
   const conversationId = str(body?.conversation_id) || null;
   const replyToId = str(body?.reply_to_id) || null;
@@ -108,9 +133,18 @@ export async function POST(request: Request) {
       text,
       inReplyTo: target?.rfc_message_id ?? null,
       messageId,
+      attachments: files,
     });
     const gmail = await Gmail.connect(cfg);
     const sent = await gmail.send(raw, target?.gmail_thread_id ?? null);
+    // Gmail's own ids for the files sent, so they open from the thread like any attachment
+    let attachments: ReturnType<typeof attachmentsOf> = [];
+    if (files.length) {
+      attachments = await gmail
+        .get(sent.id)
+        .then((m) => attachmentsOf(m.payload))
+        .catch(() => files.map((f) => ({ id: "", filename: f.filename, mime: f.mime, size: f.data.length })));
+    }
 
     // Stored at once (the cron would find it in Sent, but the thread should show it now). Service role: staff never
     // insert mail rows themselves; the account and ids come from rows the caller could read above.
@@ -129,6 +163,7 @@ export async function POST(request: Request) {
       to_emails: [to],
       subject: subject.slice(0, 300),
       body_text: text,
+      attachments,
       sent_at: now,
       sent_by: ctx.userId,
       read_at: now,

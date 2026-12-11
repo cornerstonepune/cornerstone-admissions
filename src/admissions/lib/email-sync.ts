@@ -17,7 +17,15 @@ export const FIRST_RUN_DAYS = 60;
 /** Gmail's search: no spam, bin, drafts, or Gmail's promotions/social/updates/forums tabs. */
 export const SEARCH = "-in:spam -in:trash -in:draft -category:promotions -category:social -category:updates -category:forums";
 /** Machine senders never reach the Inbox. */
-const MACHINE = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|bounce[s]?)([+._-]|@)/i;
+// Senders that are systems, not people: no-reply anywhere in the name, or a role box that only sends.
+const MACHINE =
+  /(^|[+._-])(no-?reply|do-?not-?reply)([+._-]|@)|^(mailer-daemon|postmaster|notifications?|notify|bounces?|newsletters?|news|marketing|updates?|alerts?|digest)([+._-]|@)/i;
+
+/** Mail no family sent: a system sender, a list or bulk mailing, or the school's own staff. Stored, but hidden. */
+export function isNoise(e: Pick<ParsedEmail, "automated">, party: string, mailbox: string): boolean {
+  const domain = mailbox.split("@")[1];
+  return e.automated || MACHINE.test(party) || (domain !== undefined && party.endsWith(`@${domain}`));
+}
 
 export interface EmailRun {
   stored: number;
@@ -179,15 +187,18 @@ export async function runEmailSync(
         const e = parseGmailMessage(await gmail.get(id));
         if (e.labels.includes("DRAFT") || e.labels.includes("SPAM")) continue;
         const who = partyOf(e, cfg.mailbox);
-        if (!who || MACHINE.test(who.party)) continue;
+        if (!who) continue;
         const row = rowFor(e, account.id, who.direction, who.party);
         const fresh = now.getTime() - Date.parse(e.sentAt) < 86_400_000;
         if (who.direction === "in" && !fresh) row.read_at = now.toISOString();
         const contactId = await contactFor(db, account.id, who.party);
+        // a family's own address always files; otherwise system, list and staff mail is kept out of the Inbox
+        const noise = !contactId && isNoise(e, who.party, cfg.mailbox);
         const conversationId = contactId ? await conversationFor(db, account.id, account.owner, contactId) : null;
+        const extra = noise ? { tags: [] as string[], read_at: row.read_at ?? now.toISOString(), hidden_at: now.toISOString() } : {};
         const { error } = await db
           .from("email_messages")
-          .insert({ ...row, contact_id: contactId, conversation_id: conversationId });
+          .insert({ ...row, ...extra, contact_id: contactId, conversation_id: conversationId });
         if (error) {
           if (error.code === "23505") continue; // another run stored it a moment ago
           throw new Error(error.message);

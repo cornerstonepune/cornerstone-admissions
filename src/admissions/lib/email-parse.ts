@@ -47,6 +47,8 @@ export interface ParsedEmail {
   attachments: Attachment[];
   sentAt: string;
   labels: string[];
+  /** Sent by a system or to a list (newsletters, sign-up mail, notifications), not by a person writing to us. */
+  automated: boolean;
 }
 
 export function header(part: GmailPart | undefined, name: string): string | null {
@@ -195,7 +197,16 @@ export function parseGmailMessage(m: GmailMessage): ParsedEmail {
     attachments: attachmentsOf(p),
     sentAt,
     labels: m.labelIds ?? [],
+    automated: isAutomated(p),
   };
+}
+
+/** Headers that mark bulk or machine mail: a list (unsubscribe link, List-Id), bulk precedence, or auto-submitted. */
+export function isAutomated(p: GmailPart | undefined): boolean {
+  if (header(p, "List-Unsubscribe") || header(p, "List-Id")) return true;
+  if (/^(bulk|list|junk)$/i.test((header(p, "Precedence") ?? "").trim())) return true;
+  const auto = (header(p, "Auto-Submitted") ?? "").trim().toLowerCase();
+  return auto !== "" && auto !== "no";
 }
 
 /** "Re: " once, never "Re: Re: ". */

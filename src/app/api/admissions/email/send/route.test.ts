@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeDb } from "@/lib/flows/fake-db.test-helper";
 
-const h = vi.hoisted(() => ({ owner: { id: "a1", owner: "o1" } as { id: string; owner: string } | null, requireRole: vi.fn(), send: vi.fn(), inserts: [] as Record<string, unknown>[], cfg: null as unknown }));
+const h = vi.hoisted(() => ({ owner: { id: "a1", owner: "o1" } as { id: string; owner: string } | null, requireRole: vi.fn(), send: vi.fn(), get: vi.fn(), inserts: [] as Record<string, unknown>[], cfg: null as unknown }));
 vi.mock("@/lib/auth/account", () => ({ requireRole: h.requireRole, toErrorResponse: vi.fn(() => new Response(null, { status: 500 })) }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ success: true }), rateLimitResponse: vi.fn(), RATE_LIMITS: { adminAction: {} } }));
 vi.mock("@/lib/automations/admin-client", () => ({
@@ -21,7 +21,7 @@ vi.mock("@/admissions/lib/email-sync", () => ({ bumpConversation: vi.fn(), mailb
 vi.mock("@/admissions/lib/gmail", async (orig) => ({
   ...(await orig<typeof import("@/admissions/lib/gmail")>()),
   mailboxConfig: () => h.cfg,
-  Gmail: { connect: async () => ({ send: h.send }) },
+  Gmail: { connect: async () => ({ send: h.send, get: h.get }) },
 }));
 
 import { POST } from "./route";
@@ -97,6 +97,36 @@ describe("POST /api/admissions/email/send", () => {
     const conv = { id: C, account_id: "a1", contact: { id: "p1", name: "P", email: "a@x.com, b@y.com" } };
     h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv] }), accountId: "a1", userId: "u1" });
     expect((await post({ conversation_id: C, subject: "Hello", text: "Hi" })).status).toBe(422);
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("attaches files sent as form data, and stores Gmail's ids for them", async () => {
+    h.get.mockReset().mockResolvedValue({
+      id: "sent-1",
+      threadId: "thread-9",
+      payload: { mimeType: "multipart/mixed", parts: [{ mimeType: "application/pdf", filename: "fees.pdf", body: { attachmentId: "g-att", size: 9 } }] },
+    });
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    const form = new FormData();
+    form.set("conversation_id", C);
+    form.set("reply_to_id", E);
+    form.set("text", "Fee sheet attached.");
+    form.append("files", new File(["%PDF-1.4"], "fees.pdf", { type: "application/pdf" }));
+    const res = await POST(new Request("http://test", { method: "POST", body: form }));
+    expect(res.status).toBe(201);
+    const [raw] = h.send.mock.calls[0];
+    expect(raw).toMatch(/Content-Type: multipart\/mixed; boundary=/);
+    expect(raw).toContain('filename="fees.pdf"');
+    expect(h.inserts[0]).toMatchObject({ attachments: [{ id: "g-att", filename: "fees.pdf" }] });
+  });
+
+  it("refuses files over 4 MB together, before anything is sent", async () => {
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    const form = new FormData();
+    form.set("conversation_id", C);
+    form.set("text", "Big");
+    form.append("files", new File([new Uint8Array(4_100_000)], "scan.pdf", { type: "application/pdf" }));
+    expect((await POST(new Request("http://test", { method: "POST", body: form }))).status).toBe(413);
     expect(h.send).not.toHaveBeenCalled();
   });
 });

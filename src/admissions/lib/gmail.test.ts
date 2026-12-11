@@ -1,6 +1,6 @@
 // ADR 0054 · The admissions mailbox: set-up shared with the calendar, and the email we send is to one parent, threaded.
 import { describe, expect, it } from "vitest";
-import { buildRaw, encodeHeader, isOneAddress, mailboxConfig } from "./gmail";
+import { buildRaw, encodeHeader, isOneAddress, mailboxConfig, safeFilename, safeMime } from "./gmail";
 
 const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
 const SA = JSON.stringify({ client_email: "admissions-calendar@p.iam.gserviceaccount.com", private_key: "KEY" });
@@ -49,4 +49,31 @@ it("isOneAddress accepts one address and nothing more", () => {
   expect(isOneAddress("priya@gmail.com")).toBe(true);
   for (const bad of ["a@x.com, b@y.com", "a@x.com b@y.com", "A <a@x.com>", "a,b@x.com", "no-at.example.com", "a@x.com\nBcc: c@d.in"])
     expect(isOneAddress(bad)).toBe(false);
+});
+
+describe("attachments on a reply", () => {
+  it("builds multipart/mixed: the text, then each file in base64 with a safe name", () => {
+    const raw = buildRaw({
+      from: { email: "admissions@cornerstoneschool.in", name: "Cornerstone Admissions" },
+      to: [{ email: "priya@gmail.com" }],
+      subject: "Re: Fees",
+      text: "Fee sheet attached.",
+      messageId: "<m@cornerstoneschool.in>",
+      attachments: [{ filename: 'fees "2027".pdf\r\nBcc: x@y.z', mime: "application/pdf", data: Buffer.from("%PDF-1.4 hello") }],
+    });
+    const boundary = /boundary="([^"]+)"/.exec(raw)![1];
+    expect(raw).toContain(`--${boundary}\r\nContent-Type: text/plain; charset=UTF-8`);
+    expect(raw).toContain('Content-Type: application/pdf; name="fees 2027 .pdf Bcc: x@y.z"');
+    expect(raw).not.toMatch(/^Bcc:/m);
+    expect(raw).toContain(Buffer.from("%PDF-1.4 hello").toString("base64"));
+    expect(raw.trimEnd().endsWith(`--${boundary}--`)).toBe(true);
+  });
+
+  it("keeps file names and types to what a header can hold", () => {
+    expect(safeFilename("C:\\Users\\me\\form.pdf")).toBe("form.pdf");
+    expect(safeFilename("../../etc/passwd")).toBe("passwd");
+    expect(safeFilename("")).toBe("attachment");
+    expect(safeMime("image/jpeg")).toBe("image/jpeg");
+    expect(safeMime("text/html; charset=x\r\nX: y")).toBe("application/octet-stream");
+  });
 });

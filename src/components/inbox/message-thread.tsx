@@ -1,7 +1,8 @@
 "use client";
 
 import { familyLabel } from "@/admissions/lib/family-label";
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { Fragment, useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { ChannelLine } from "@/admissions/components/inbox-email";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePresence } from "@/hooks/use-presence";
@@ -1017,6 +1018,7 @@ export function MessageThread({
       )
     : messages;
   const messageGroups = groupMessagesByDate(threadItems);
+  const mixed = Boolean(extraItems?.length) && messages.length > 0;
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1254,8 +1256,19 @@ export function MessageThread({
                 </div>
                 {/* Messages */}
                 <div className="space-y-2">
-                  {group.messages.map((item) => {
-                    if (isExtra(item)) return <div key={item.id}>{item.node}</div>;
+                  {group.messages.map((item, i) => {
+                    // WhatsApp and email side by side: a labelled line wherever the channel changes (ADR 0054)
+                    const ch = isExtra(item) ? "email" : "whatsapp";
+                    const prev = group.messages[i - 1];
+                    const switched = mixed && (!prev || (isExtra(prev) ? "email" : "whatsapp") !== ch);
+                    const sep = switched ? <ChannelLine key={`ch-${item.id}`} channel={ch} /> : null;
+                    if (isExtra(item))
+                      return (
+                        <Fragment key={item.id}>
+                          {sep}
+                          <div>{item.node}</div>
+                        </Fragment>
+                      );
                     const msg = item;
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
@@ -1277,6 +1290,8 @@ export function MessageThread({
                       void postReaction(msg.id, next);
                     };
                     return (
+                      <Fragment key={msg.id}>
+                      {sep}
                       <MessageActions
                         key={msg.id}
                         message={msg}
@@ -1298,6 +1313,7 @@ export function MessageThread({
                           onOpenMedia={handleMediaChange}
                         />
                       </MessageActions>
+                      </Fragment>
                     );
                   })}
                 </div>
