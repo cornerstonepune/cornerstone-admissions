@@ -1,4 +1,4 @@
-// The school's grades for admissions, and nothing else (Nimish, 11 Dec; ADR 0051): Daycare, PG, Nursery, K1, K2,
+// The school's grades for admissions, and nothing else (Nimish, 11 Dec; ADR 0053): Daycare, PG, Nursery, K1, K2,
 // Grade 1 to Grade 5. Every place a grade is entered picks from this list; old free-text values are read through
 // toGrade so the board, filters and reports show the school's words even before the data is cleaned.
 export const GRADES = ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5"] as const;

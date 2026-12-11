@@ -122,12 +122,12 @@ export async function intake(db: SupabaseClient, accountId: string, input: Intak
       reopen: input.reopen ?? true,
       fill: input.fill ?? true,
       ...route,
-      // only the school's grades are stored (ADR 0051); a word that isn't one is left for a person to set
+      // only the school's grades are stored (ADR 0053); a word that isn't one is left for a person to set
       grade: splitDaycare(route.grade ?? input.grade).grade ?? undefined,
     },
   });
   if (error) throw error;
-  // "Playgroup + Daycare" as the family wrote it: the grade above, and daycare on the lead (ADR 0051)
+  // "Playgroup + Daycare" as the family wrote it: the grade above, and daycare on the lead (ADR 0053)
   const lead = data as IntakeResult;
   if (splitDaycare(input.grade).daycare && lead?.lead_id) {
     const { error: e } = await db.from("leads").update({ daycare: true }).eq("id", lead.lead_id);
