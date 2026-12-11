@@ -25,7 +25,7 @@ export interface LeadSummary {
   imported_at: string | null;
   campus: { label: string; sort_order: number } | null;
   source: { label: string } | null;
-  /** The family also wants daycare (migration 130, ADR 0049). */
+  /** The family also wants daycare (migration 131, ADR 0049). */
   daycare?: boolean;
 }
 

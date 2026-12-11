@@ -1,4 +1,4 @@
--- 130 — Daycare is a yes/no beside the grade, and grades are the school's list (ADR 0049).
+-- 131 — Daycare is a yes/no beside the grade, and grades are the school's list (ADR 0049).
 -- Nimish, 11 Dec: grades are Daycare, PG, Nursery, K1, K2, Grade 1 to Grade 5; any grade can come with daycare.
 -- The app only writes those grades now (src/admissions/lib/grades.ts); this cleans what was typed before, mirroring
 -- toGrade: "<grade> + Daycare" becomes that grade with daycare, Jr KG/LKG -> K1, Sr KG/UKG -> K2, Playgroup -> PG,
