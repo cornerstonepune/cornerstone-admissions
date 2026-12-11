@@ -10,7 +10,7 @@ export function BrandMark() {
     <picture data-brand-mark className="block leading-none">
       <source media="(max-width: 700px)" srcSet={F("mark")} />
       {/* a vector, drawn as it is: never resized by the server */}
-      <img src={F("lockup-colour")} alt={BRAND_NAME} className="h-[var(--space-5)] w-auto" />
+      <img src={F("lockup-colour")} alt={BRAND_NAME} className="h-[var(--space-6)] w-auto wide:h-[calc(var(--space-6)+var(--space-1))]" />
     </picture>
   );
 }

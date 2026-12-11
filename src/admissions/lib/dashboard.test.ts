@@ -67,7 +67,9 @@ describe("buildDashboard", () => {
 
   it("lists the coming visits soonest first, and flags past visits nobody marked", () => {
     expect(d.upcoming.map((v) => v.id)).toEqual(["e", "d"]);
-    expect(d.attention).toEqual([{ key: "v-c", leadId: "l-c", family: "Child c (Nursery)", tone: "wait", words: "Visit not marked Visited or No-show" }]);
+    expect(d.attention).toEqual([
+      { key: "v-c", leadId: "l-c", family: "Child c (Nursery)", tone: "wait", words: "Visit not marked Visited or No-show", kind: "unmarked", chip: "Visit not marked", why: "Mark it Visited or No-show" },
+    ]);
     expect(d.takeaway).toBe("1 visit from the last 7 days is not marked Visited or No-show yet.");
   });
 
@@ -81,10 +83,12 @@ describe("buildDashboard", () => {
     });
     const w = buildDashboard(input({ today: t }), now);
     expect(w.attention.map((a) => [a.family, a.tone, a.words])).toEqual([
-      ["Asha (Nursery)", "late", "Untouched 30 h: new lead, no action yet"],
+      // graded (ADR 0048): 30 h is amber; red only from 2 days
+      ["Asha (Nursery)", "wait", "Untouched 30 h: new lead, no action yet"],
       ["Meera", "wait", "Stuck 12 days in Deciding (limit 7)"],
       ["Child c (Nursery)", "wait", "Visit not marked Visited or No-show"],
     ]);
+    expect(w.attention[0]).toMatchObject({ kind: "waiting", chip: "New · 1 d", why: "New lead, nobody has called yet" });
     expect(w.takeaway).toBe("1 family is waiting on a call. Start with Asha (Nursery).");
     expect(w.stats[5]).toMatchObject({ value: 1, yard: "of 5 open · worst Meera", tone: "wait" });
   });

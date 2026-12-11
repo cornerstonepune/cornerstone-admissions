@@ -43,7 +43,16 @@ export interface AttentionRow {
   family: string;
   tone: Tone;
   words: string;
+  /** The filter it falls under, the chip's short word (graded: red only when it has waited long), and the plain reason. */
+  kind: "waiting" | "stuck" | "unmarked";
+  chip: string;
+  why: string;
+  parent?: string;
+  stage?: string;
 }
+
+/** Red only for a family left long (2 days or more); a shorter wait is amber (frontend rules: graded, colour on the chip). */
+const LONG_HOURS = 48;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const ms = (iso: string | null) => (iso == null ? NaN : Date.parse(iso));
@@ -104,21 +113,44 @@ export function buildDashboard(input: DashInput, now: Date = new Date()) {
 
   // Needs attention: families waiting on a call (red), stuck leads, then past visits nobody marked (amber).
   const attention: AttentionRow[] = [
-    ...waiting.map((c) => ({
-      key: c.key,
-      leadId: c.leadId,
-      family: c.family,
-      tone: "late" as const,
-      words: c.why === "untouched" ? `Untouched ${c.hours} h: ${c.reason.toLowerCase()}` : `Call overdue: ${c.reason}`,
-    })),
+    ...waiting.map((c) => {
+      const hours = c.why === "untouched" ? (c.hours ?? 0) : Math.round((t - ms(c.dueAt ?? new Date(t).toISOString())) / 36e5);
+      const days = Math.floor(hours / 24);
+      const chip = c.why === "untouched" ? `New · ${days >= 1 ? `${days} d` : `${hours} h`}` : `Call ${days >= 1 ? `${days} d` : `${hours} h`} late`;
+      return {
+        key: c.key,
+        leadId: c.leadId,
+        family: c.family,
+        tone: hours >= LONG_HOURS ? ("late" as const) : ("wait" as const),
+        words: c.why === "untouched" ? `Untouched ${c.hours} h: ${c.reason.toLowerCase()}` : `Call overdue: ${c.reason}`,
+        kind: "waiting" as const,
+        chip,
+        why: c.why === "untouched" ? "New lead, nobody has called yet" : c.reason.replace(/^Old sheet:\s*/i, ""),
+        parent: c.parent,
+        stage: c.stage,
+      };
+    }),
     ...stuck.map((s) => ({
       key: `s-${s.leadId}`,
       leadId: s.leadId,
       family: s.family,
       tone: "wait" as const,
       words: `Stuck ${s.days} days in ${s.stage} (limit ${s.limit})`,
+      kind: "stuck" as const,
+      chip: `Stuck ${s.days} d`,
+      why: `${s.days} days in ${s.stage}; the limit is ${s.limit}`,
+      stage: s.stage,
     })),
-    ...unmarked.map((v) => ({ key: `v-${v.id}`, leadId: v.lead_id, family: familyOf(v.lead), tone: "wait" as const, words: "Visit not marked Visited or No-show" })),
+    ...unmarked.map((v) => ({
+      key: `v-${v.id}`,
+      leadId: v.lead_id,
+      family: familyOf(v.lead),
+      tone: "wait" as const,
+      words: "Visit not marked Visited or No-show",
+      kind: "unmarked" as const,
+      chip: "Visit not marked",
+      why: "Mark it Visited or No-show",
+    })),
   ];
 
   const funnel = buildFunnel(input.funnel.stages, input.funnel.leads);

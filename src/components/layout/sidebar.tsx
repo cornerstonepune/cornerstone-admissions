@@ -140,7 +140,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                           on ? "bg-[var(--action)] text-[var(--action-ink)]" : "bg-[var(--menu-hover)] wide:bg-transparent",
                         )}
                       >
-                        <Icon name={d.icon} size={14} />
+                        <Icon name={d.icon} size={18} />
                       </span>
                       {d.short ? (
                         <>

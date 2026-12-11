@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // #18 · The Cornerstone frame: the current page is lit, the fold survives reload, a phone gets a drawer from the Menu button,
-// the mark links to Today, icons are a closed set, and Settings › Appearance is gone. From 701 px the menu hides behind a strip
-// and slides out on hover or keyboard focus (ADR 0045).
+// the mark links to Today, icons are a closed set, and Settings › Appearance is gone. From 701 px the menu is a steady
+// labelled rail beside the page (ADR 0048, superseding ADR 0045's hover strip).
 import { readFileSync } from "node:fs";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
