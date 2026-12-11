@@ -13,9 +13,10 @@ import Link from "./link";
 import { LeadPanel } from "./lead-panel";
 import { PageHead } from "./page-head";
 import { GradeChip, StatusChip, type Tone } from "./parts";
-import { Bars, CARD, Columns, Funnel, Section, Skeleton, Tiles } from "./charts";
+import { Bars, CARD, Section, Skeleton, Tiles } from "./charts";
 import { buildDashboard, dashboardWindow, type AttentionRow, type Dashboard, type DashInput } from "@/admissions/lib/dashboard";
 import { familyOf } from "@/admissions/lib/today";
+import { ReportScreen } from "./report";
 
 const SHOWN = 8;
 
@@ -95,7 +96,7 @@ export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
     <div className="grid min-w-0 gap-[var(--space-4)]">
       <PageHead
         eyebrow={`Admissions · ${format(new Date(), "EEE d MMM")}`}
-        title="Dashboard"
+        title="Insights"
         purpose={data?.takeaway ?? "This week in admissions: who needs a call, who is visiting, and how the funnel is moving."}
       />
       {failed ? (
@@ -280,74 +281,8 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
         ) : null}
       </section>
 
-      <Section title="Funnel" meta="leads of the last 90 days · bar = share of all leads" take={d.funnel.funnelTake}>
-        <Funnel stages={d.funnel.funnel} worst={d.funnel.worst} leads={d.funnel.leads} rates={d.funnel.rates} />
-        <Link href="/report" className="text-label text-[var(--link)]">
-          Full report by period, source, grade and campus
-        </Link>
-      </Section>
-
-      <Section title="Enquiries per week" meta="last 12 weeks · new enquiries, not imported" take={d.trendTake}>
-        <Columns
-          label="New enquiries per week"
-          peak={d.peak}
-          cols={d.weeks.map((w) => ({
-            key: w.start.toISOString(),
-            label: format(w.start, "d/M"),
-            a: w.n,
-          }))}
-          legend="Each column is a week, labelled by the day it starts; the busiest week is in teal, the last one is this week."
-        />
-      </Section>
-
-      <Section title="Campus split" meta="this week · open now · this month" take={d.campusTake}>
-        <div className="data-table w-fit max-w-full">
-          <table aria-label="Campus split" className="list grid">
-            <thead>
-              <tr>
-                <th scope="col">Campus</th>
-                <th scope="col" className="num">
-                  New, 7 days
-                </th>
-                <th scope="col" className="num">
-                  7 days before
-                </th>
-                <th scope="col" className="num">
-                  Open leads
-                </th>
-                <th scope="col" className="num">
-                  Visits, next 7 days
-                </th>
-                <th scope="col" className="num">
-                  Admitted this month
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.campuses.map((c) => (
-                <tr key={c.label}>
-                  <td className="font-semibold">{c.label}</td>
-                  <td data-label="New, 7 days" className="num">
-                    {c.fresh}
-                  </td>
-                  <td data-label="7 days before" className="num">
-                    {c.before}
-                  </td>
-                  <td data-label="Open leads" className="num">
-                    {c.open}
-                  </td>
-                  <td data-label="Visits, next 7 days" className="num">
-                    {c.visits}
-                  </td>
-                  <td data-label="Admitted this month" className="num">
-                    {c.admitted}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
+      {/* ADR 0052: one Insights page; the period view (funnel, trend, source, grade, campus, stage days, lost) follows */}
+      <ReportScreen embedded />
 
       <Section title="Counsellors, last 7 days" meta="calls logged and stage moves · least first" take={d.teamTake}>
         <Bars

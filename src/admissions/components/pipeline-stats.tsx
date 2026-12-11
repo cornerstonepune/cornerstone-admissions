@@ -1,7 +1,7 @@
 "use client";
 
 // The numbers above the Admissions board (ADR 0038), in place of upstream's deal values: one slim line, each number's
-// yardstick on hover. Stuck is amber when any lead is stuck, and toggles the board's "stuck only" filter.
+// yardstick on hover. Stuck and time in stage are filter tags on the filter bar (ADR 0051), not a number here.
 import type { PipelineStats as Stats } from "@/admissions/lib/pipeline";
 
 const vs = (now: number, before: number, period: string) =>
@@ -18,13 +18,9 @@ function Item({ value, label, yardstick }: { value: number; label: string; yards
 export function PipelineStats({
   stats: s,
   visits,
-  stuckOnly,
-  onToggleStuck,
 }: {
   stats: Stats;
   visits: { booked: number; nextWeek: number };
-  stuckOnly: boolean;
-  onToggleStuck: () => void;
 }) {
   return (
     <section
@@ -32,20 +28,6 @@ export function PipelineStats({
       data-block="PipelineStats"
       className="flex flex-wrap items-center gap-x-[var(--space-2)] gap-y-[var(--space-0)] text-caption text-muted-foreground"
     >
-      <button
-        type="button"
-        aria-pressed={stuckOnly}
-        data-alert={s.stuck ? "" : undefined}
-        title={`of ${s.open} open; click to ${stuckOnly ? "show all leads" : "show only stuck leads"}`}
-        onClick={onToggleStuck}
-        className={`whitespace-nowrap rounded-full border px-[var(--space-1)] focus-visible:outline-2 focus-visible:outline-ring ${
-          s.stuck
-            ? "border-[var(--state-wait)] bg-[var(--state-wait-bg)] text-[var(--state-wait)]"
-            : "border-border text-muted-foreground"
-        } ${stuckOnly ? "ring-2 ring-[var(--state-wait)]" : ""}`}
-      >
-        <b className="font-semibold tabular-nums">{s.stuck}</b> stuck
-      </button>
       <Item value={s.open} label="open" yardstick="not admitted, lost or dormant" />
       <Item value={s.newThisWeek} label="new this week" yardstick={vs(s.newThisWeek, s.newLastWeek, "the week before")} />
       <Item value={visits.booked} label="visits booked" yardstick={`${visits.nextWeek} in the next 7 days`} />

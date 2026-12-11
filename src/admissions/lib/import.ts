@@ -1,6 +1,7 @@
 // The old enquiry sheet → leads (M7, #71, ADR 0027). wacrm's contact import (Parents › Import) hands a sheet with a
 // child column to /api/admissions/import, which validates every row here, at the boundary, then opens the good rows
 // with import_leads (migrations 116, 117: marks them `imported_at`). A bad row is reported with its line and reason and never reaches the database.
+import { GRADES, splitDaycare } from "./grades";
 import { parseCsvLine } from "@/lib/contacts/parse-contact-csv";
 import { normalizePhone, parseInternationalPhone } from "@/lib/whatsapp/phone-utils";
 
@@ -119,13 +120,15 @@ export function parseLeadSheet(text: string, look: Lookups): { rows: SheetRow[];
     else if (source === undefined) fail(`Unknown source "${get("source")}". Add it in Admissions settings first.`);
     else if (!stage) fail(get("stage") ? `Unknown stage "${get("stage")}".` : "The Admissions pipeline has no stages.");
     else if (stage === look.stages.at(-1)) fail("Admitted families are not imported: only live enquiries.");
+    else if (get("grade") && !splitDaycare(get("grade")).grade)
+      fail(`Unknown grade "${get("grade")}". Use one of: ${GRADES.join(", ")}.`);
     else if (enquired === null) fail(`Enquiry date "${get("enquired")}" is not a past date (write 25/11/2026 or 2026-11-25).`);
     else {
       out.rows.push({
         phone,
         parent: get("parent"),
         child: get("child"),
-        grade: get("grade"),
+        grade: splitDaycare(get("grade")).grade ?? "",
         area: get("area"),
         campus_id: campus?.id ?? null,
         source_id: source?.id ?? null,

@@ -1,8 +1,10 @@
 "use client";
 
-// The board's filter bar: search, campus, grade, source and stuck only, on the deals already loaded (filterBoard).
+// The board's filter bar: search, campus, grade and source, then the time-in-stage tags with their counts (Stuck past
+// its stage's limit, 7+ days, 2+ weeks, 1+ month), on the deals already loaded (filterBoard). The console's pattern:
+// the summary IS the filter tags (ADR 0048, ADR 0051).
 import { Search } from "lucide-react";
-import { NO_FILTER, type BoardFilter } from "@/admissions/lib/pipeline";
+import { AGE_TAGS, NO_FILTER, type BoardFilter } from "@/admissions/lib/pipeline";
 
 const control =
   "h-9 rounded-[var(--radius-control)] border border-input bg-background px-[var(--space-1)] text-label font-normal text-foreground";
@@ -34,17 +36,20 @@ export function PipelineFilters({
   filter: f,
   onChange,
   options,
+  counts,
   shown,
   total,
 }: {
   filter: BoardFilter;
   onChange: (f: BoardFilter) => void;
   options: { campuses: string[]; grades: string[]; sources: string[] };
+  /** How many leads each tag would show with the other filters as they are. */
+  counts: { all: number; stuck: number; byDays: Record<number, number>; daycare: number };
   shown: number;
   total: number;
 }) {
   const set = <K extends keyof BoardFilter>(k: K, v: BoardFilter[K]) => onChange({ ...f, [k]: v });
-  const active = f.q.trim() !== "" || f.campus !== "" || f.grade !== "" || f.source !== "" || f.stuckOnly;
+  const active = f.q.trim() !== "" || f.campus !== "" || f.grade !== "" || f.source !== "" || f.stuckOnly || f.minDays > 0 || f.daycare;
   return (
     <div role="search" data-block="PipelineFilters" className="flex flex-wrap items-center gap-[var(--space-1)]">
       <label className="relative w-full sm:w-56">
@@ -61,10 +66,35 @@ export function PipelineFilters({
       <Pick label="Campus" value={f.campus} options={options.campuses} onChange={(v) => set("campus", v)} />
       <Pick label="Grade" value={f.grade} options={options.grades} onChange={(v) => set("grade", v)} />
       <Pick label="Source" value={f.source} options={options.sources} onChange={(v) => set("source", v)} />
-      <label className={`${control} flex cursor-pointer items-center gap-[var(--space-1)]`}>
-        <input type="checkbox" checked={f.stuckOnly} onChange={(e) => set("stuckOnly", e.target.checked)} />
-        Stuck only
-      </label>
+      <div className="b-seg" role="group" aria-label="Time in stage">
+        <button type="button" aria-pressed={!f.stuckOnly && !f.minDays} onClick={() => onChange({ ...f, stuckOnly: false, minDays: 0 })}>
+          All <b>{counts.all}</b>
+        </button>
+        <button
+          type="button"
+          aria-pressed={f.stuckOnly}
+          title="Past the days set for its stage in Settings"
+          onClick={() => onChange({ ...f, stuckOnly: !f.stuckOnly, minDays: 0 })}
+        >
+          Stuck <b>{counts.stuck}</b>
+        </button>
+        {AGE_TAGS.map((a) => (
+          <button
+            key={a.days}
+            type="button"
+            aria-pressed={f.minDays === a.days}
+            title={`Open leads ${a.days} days or more in their stage`}
+            onClick={() => onChange({ ...f, stuckOnly: false, minDays: f.minDays === a.days ? 0 : a.days })}
+          >
+            {a.words} <b>{counts.byDays[a.days] ?? 0}</b>
+          </button>
+        ))}
+      </div>
+      <div className="b-seg" role="group" aria-label="Daycare">
+        <button type="button" aria-pressed={f.daycare} title="Families who also want daycare" onClick={() => set("daycare", !f.daycare)}>
+          With daycare <b>{counts.daycare}</b>
+        </button>
+      </div>
       <span className="flex items-center gap-[var(--space-1)] text-caption text-muted-foreground" aria-live="polite">
         {active ? (
           <>

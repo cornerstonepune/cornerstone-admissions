@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHead } from "@/admissions/components/page-head";
+import { SectionTabs } from "@/admissions/components/section-tabs";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -203,7 +204,8 @@ export default function FlowsPage() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
+      <SectionTabs set="settings" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageHead eyebrow="Setup" title={t("title")} purpose={t("description")} />

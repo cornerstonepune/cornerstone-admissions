@@ -1,6 +1,7 @@
 // One door (M4, #67, ADR 0031). Every way an enquiry arrives (WhatsApp, staff quick-add, the website form) ends in
 // intake(): the phone in any format becomes M7's normalised digits, the date of birth picks the campus from the campus
 // settings, and intake_lead (migration 119) finds-or-creates the contact and opens or reuses its one lead in Enquiry.
+import { splitDaycare } from "./grades";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sheetPhone } from "./import";
@@ -120,12 +121,19 @@ export async function intake(db: SupabaseClient, accountId: string, input: Intak
       note: input.note,
       reopen: input.reopen ?? true,
       fill: input.fill ?? true,
-      grade: input.grade,
       ...route,
+      // only the school's grades are stored (ADR 0051); a word that isn't one is left for a person to set
+      grade: splitDaycare(route.grade ?? input.grade).grade ?? undefined,
     },
   });
   if (error) throw error;
-  return data as IntakeResult;
+  // "Playgroup + Daycare" as the family wrote it: the grade above, and daycare on the lead (ADR 0051)
+  const lead = data as IntakeResult;
+  if (splitDaycare(input.grade).daycare && lead?.lead_id) {
+    const { error: e } = await db.from("leads").update({ daycare: true }).eq("id", lead.lead_id);
+    if (e) throw e;
+  }
+  return lead;
 }
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 120) : undefined);

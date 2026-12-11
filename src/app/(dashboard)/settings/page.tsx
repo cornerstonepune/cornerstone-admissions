@@ -1,6 +1,7 @@
 'use client';
 
 import { PageHead } from "@/admissions/components/page-head";
+import { SectionTabs } from "@/admissions/components/section-tabs";
 
 import { Suspense, useMemo, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -85,6 +86,7 @@ function SettingsPageInner() {
   return (
     <div>
       <div>
+        <SectionTabs set="settings" />
         <PageHead eyebrow="Setup" title={t('pageTitle')} purpose={t('pageDesc')} />
       </div>
 

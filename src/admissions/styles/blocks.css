@@ -54,6 +54,16 @@
   .b-seg > :is([aria-current], [aria-pressed="true"]) { background: var(--action-soft); color: var(--action-soft-ink); box-shadow: var(--shadow-card); font-weight: 600; }
   .b-seg > :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
+  /* ── Section tabs over one door's pages (console /fees: Fee list · Bank tally · …) ── */
+  .b-tabs { display: flex; gap: var(--space-3); max-width: 100%; overflow-x: auto; margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+  .b-tabs > a {
+    display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-1); margin-bottom: -1px;
+    border-bottom: 2px solid transparent; color: var(--ink-muted); font-size: var(--text-body); font-weight: 600; white-space: nowrap; text-decoration: none;
+  }
+  .b-tabs > a:hover { color: var(--ink); }
+  .b-tabs > a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .b-tabs > a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
   /* ── Stat pills: one compact row; the space goes to tables ── */
   .b-stats { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
   /* phone: the pills stay one row you swipe, never a stack that fills the screen */
