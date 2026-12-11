@@ -3729,7 +3729,12 @@ CREATE TABLE public.visits (
     kind text DEFAULT 'campus'::text NOT NULL,
     meeting_url text,
     created_by uuid,
+    gcal_event_id text,
+    gcal_owner text,
+    gcal_synced_status text,
+    gcal_error text,
     CONSTRAINT visits_cal_booking_id_check CHECK ((btrim(cal_booking_id) <> ''::text)),
+    CONSTRAINT visits_gcal_owner_check CHECK (((gcal_owner IS NULL) OR (gcal_owner = ANY (ARRAY['ours'::text, 'calcom'::text])))),
     CONSTRAINT visits_kind_check CHECK ((kind = ANY (ARRAY['campus'::text, 'virtual'::text, 'phone'::text]))),
     CONSTRAINT visits_meeting_url_check CHECK (((meeting_url IS NULL) OR ((kind = 'virtual'::text) AND (length(meeting_url) <= 500) AND (meeting_url ~ '^https://[^[:space:]]+$'::text))))
 );

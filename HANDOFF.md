@@ -2,21 +2,20 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-11 · **By:** Match admissions UI to the console (ADR 0048) · **Model:** Opus 5.5
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-retm63
+**Updated:** 2026-12-11 · **By:** Answer admissions team's portal checks (ADR 0049) · **Model:** Opus 5.5
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-ne6bf6
 
 ## State
-- ADR 0048: admissions takes the console's design system by value (tokens, Inter/Geist, kit classes in
-  `src/admissions/styles/blocks.css`: table.grid embossed + phone cards, .b-act + data-action kinds, .b-seg, .b-stats,
-  .b-gchip, .b-sec). Shared `Table` draws `table.grid list`. Nothing imported from the console repo.
-- Samples: Today = one lane table (Reply, Calls, Emails, Stuck); Parents (/contacts) = PageHead, one list (no pages),
-  Import typed as upload.
-- Live baseline (console probe, 1440, 11 Dec 07:30 UTC): today 10, calendar 11, inbox 10, pipelines 10, contacts 10,
-  notifications 10, report 10, dashboard 9, admissions-settings 11, flows 12, automations 11, settings 10, quick-add 12.
+- ADR 0049: the automations cron writes every booked meeting (`visits`) to the admissions@ Google Calendar with
+  `MEETING_GUESTS` (lakshmi@) on it; Cal.com's own events get the guest added, not duplicated; ours are removed on
+  cancel/reschedule. Migration 130 adds gcal_* columns to visits. Off until the three env vars are set.
+- Setup for Nimish: docs/google-calendar-setup.md (service account + domain-wide delegation, Vercel env, redeploy).
+- Found 11 Dec: Lakshmi ma'am books visits in her own calendar (12 Dec x3 not in the app); Cal.com can't see them
+  until her calendar is shared with admissions@ and ticked for conflicts (setup step 4).
 ## Next step
-1. Merge on green, measure on live, then convert the rest page by page to 12/12 at 1440 and 390.
-2. 390 runs need same-origin framing (X-Frame-Options DENY today) or a phone; decide in the next PR.
+1. Merge on green; Nimish applies migration 130 to the hosted DB, sets env, deploys; check the calendar on live.
+2. Old WhatsApp chats import (history + families): waiting on which number and how many chats.
 ## Blocked / open questions
-- None.
+- Loading Lakshmi ma'am's calendar-only visits into the app sends WhatsApp reminders to parents: needs Nimish's OK.
 ## Don't repeat
-- Tailwind's `.grid` utility beats the kit's `table.grid` layer: table display rules live unlayered at the end of blocks.css.
+- `visits.status` is an enum (visit_status): compare with `::text` in SQL.
