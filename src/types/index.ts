@@ -124,6 +124,8 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+  /** Admissions: the family's child (newest lead), when the Inbox's select loaded it. Display only. */
+  child_name?: string | null;
 }
 
 export interface Tag {

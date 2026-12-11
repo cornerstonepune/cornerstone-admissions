@@ -1,13 +1,14 @@
 "use client";
 
 import { PageHead } from "@/admissions/components/page-head";
+import { NewChat } from "@/admissions/components/new-chat";
 
 import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import {
-  CONVERSATION_SELECT,
+  INBOX_CONVERSATION_SELECT,
   normalizeConversation,
 } from "@/lib/inbox/conversations";
 import type { Conversation, Message, Contact, ConversationStatus } from "@/types";
@@ -166,7 +167,7 @@ function InboxPageInner() {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("conversations")
-        .select(CONVERSATION_SELECT)
+        .select(INBOX_CONVERSATION_SELECT)
         .eq("id", convId)
         .maybeSingle();
       if (error) {
@@ -592,7 +593,10 @@ function InboxPageInner() {
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
       <div className="shrink-0 border-b border-border px-[var(--space-3)] pt-[var(--space-2)]">
-        <PageHead eyebrow="Daily work" title="Inbox" purpose="Every WhatsApp conversation with parents. Pick one to read and reply." />
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+          <PageHead eyebrow="Daily work" title="Inbox" purpose="Every WhatsApp conversation with parents. Pick one to read and reply." />
+          <NewChat />
+        </div>
       </div>
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { familyLabel } from "@/admissions/lib/family-label";
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -169,7 +170,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     );
   }
 
-  const displayName = contact.name || contactHandle(contact);
+  const displayName = familyLabel({ ...contact, name: contact.name || contactHandle(contact) });
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
