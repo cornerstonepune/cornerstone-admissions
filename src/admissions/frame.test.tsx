@@ -71,17 +71,14 @@ describe("the sidebar", () => {
     expect(link("Notifications").textContent).toContain("9+");
   });
 
-  it("hides behind a slim strip and slides out on hover or keyboard focus, never pushing the page", async () => {
+  // ADR 0048 (supersedes ADR 0045's hover menu): the console's steady rail beside the page, never over it.
+  it("is a steady rail beside the page from 701 px, never sliding over it", async () => {
     await render(<Sidebar />);
     const strip = container.querySelector("[data-menu-strip]")!;
     const menu = container.querySelector("[data-menu]")!;
-    expect(strip.className).toContain("wide:w-[var(--space-3)]");
-    expect(strip.className).toContain("group");
-    // over the page, not beside it: the menu is positioned, so it takes no room from the page
-    expect(menu.className).toContain("wide:absolute");
-    expect(menu.className).toContain("wide:-translate-x-full");
-    expect(menu.className).toContain("wide:group-hover:translate-x-0");
-    expect(menu.className).toContain("wide:group-focus-within:translate-x-0");
+    expect(strip.className).toContain("wide:w-[calc(");
+    expect(menu.className).not.toContain("wide:absolute");
+    expect(menu.className).not.toMatch(/translate-x/);
     // no fold button any more, and every door's word is visible text, not screen-reader only
     expect(container.querySelector('button[aria-label*="the sidebar"]')).toBeNull();
     expect(link("Inbox").querySelector(".wide\\:sr-only")).toBeNull();
