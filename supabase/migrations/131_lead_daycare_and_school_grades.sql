@@ -1,10 +1,10 @@
--- 131 — Daycare is a yes/no beside the grade, and grades are the school's list (ADR 0051).
+-- 131 — Daycare is a yes/no beside the grade, and grades are the school's list (ADR 0053).
 -- Nimish, 11 Dec: grades are Daycare, PG, Nursery, K1, K2, Grade 1 to Grade 5; any grade can come with daycare.
 -- The app only writes those grades now (src/admissions/lib/grades.ts); this cleans what was typed before, mirroring
 -- toGrade: "<grade> + Daycare" becomes that grade with daycare, Jr KG/LKG -> K1, Sr KG/UKG -> K2, Playgroup -> PG,
 -- 1 / G1 / Class 1 / Std 1 -> Grade 1 (to 5). A word it can't map is left as typed for a person to set.
 ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS daycare boolean NOT NULL DEFAULT false;
-COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0051).';
+COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0053).';
 
 UPDATE public.leads
    SET daycare = true,

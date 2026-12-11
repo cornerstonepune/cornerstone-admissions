@@ -1,4 +1,4 @@
-// ADR 0051: the fixed grade list and how old free-text grades map onto it.
+// ADR 0053: the fixed grade list and how old free-text grades map onto it.
 import { describe, expect, it } from "vitest";
 import { GRADES, gradeLabel, splitDaycare, toGrade } from "./grades";
 

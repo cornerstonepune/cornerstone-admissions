@@ -1,4 +1,4 @@
-// Every meeting on the admissions Google Calendar, with the admissions guests on it (ADR 0051). wacrm's automations
+// Every meeting on the admissions Google Calendar, with the admissions guests on it (ADR 0049). wacrm's automations
 // cron calls runCalendarSync every run. Meetings reach `visits` from Cal.com, from a logged call, from "Log what
 // happened" and from an approved Claude suggestion (all through book_meeting or calcom_book), so reading `visits` here
 // covers every path. Cal.com writes its own bookings to the calendar: for those we add the guests to Cal.com's event

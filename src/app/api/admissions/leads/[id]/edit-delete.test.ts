@@ -151,7 +151,7 @@ describe("PATCH { fields } — Edit mode", () => {
     [{ campus_id: "gurukul" }, /campus/],
     [{ child_name: "x".repeat(81) }, /80 characters/],
     [{ grade: 5 }, /must be text/],
-    [{ grade: "Grade 9" }, /Pick a grade/], // ADR 0051: the school's list only
+    [{ grade: "Grade 9" }, /Pick a grade/], // ADR 0053: the school's list only
     [{ daycare: "maybe" }, /yes or no/],
     [{ account_id: LEAD }, /Unknown field/],
     [{ constructor: "x" }, /Unknown field/],

@@ -1456,7 +1456,7 @@ COMMENT ON COLUMN public.leads.imported_at IS 'When import_leads opened this lea
 -- Name: COLUMN leads.daycare; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0051).';
+COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0053).';
 
 
 --

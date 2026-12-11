@@ -43,7 +43,7 @@ describe("buildBreakdowns: grades, campuses and the trend", () => {
   it("names the best conversion once there are 20 leads", () => {
     const many = [...Array.from({ length: 18 }, () => row()), row({ grade: "Sr KG", admitted_at: daysAgo(1) }), row({ grade: "Sr KG" })];
     expect(buildBreakdowns(many, campuses, "30", from, now).grades.take).toBe("Most leads: Nursery (18 of 20). Best conversion: K2 (50%).");
-    // "Sr KG" as typed reads as the school's K2 (ADR 0051)
+    // "Sr KG" as typed reads as the school's K2 (ADR 0053)
   });
 
   it("puts 30 days in five 7-day weeks ending now, leaving imported leads out", () => {

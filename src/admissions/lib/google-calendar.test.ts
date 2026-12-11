@@ -1,4 +1,4 @@
-// ADR 0051 · Meetings on the admissions Google Calendar: what is written, where, and what is never touched.
+// ADR 0049 · Meetings on the admissions Google Calendar: what is written, where, and what is never touched.
 import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
