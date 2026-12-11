@@ -16,6 +16,7 @@ const twMerge = extendTailwindMerge({
             "label",
             "eyebrow",
             "caption",
+            "meta",
           ],
         },
       ],
