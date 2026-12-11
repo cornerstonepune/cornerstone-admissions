@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "@/lib/api/v1/pagination";
 import { isEmail, phoneDigits } from "./intake";
 import { isDate } from "./settings";
+import { GRADES, gradeLabel, toGrade } from "./grades";
 
 export type LeadExit = "lost" | "dormant";
 
@@ -135,7 +136,11 @@ export function parseLeadFields(raw: unknown): { ok: true; edit: LeadEdit } | { 
     if (value !== null && typeof value !== "string") return { ok: false, error: `${key} must be text` };
     const v = value?.trim() || null;
     const text = Object.hasOwn(TEXT_FIELDS, key) ? TEXT_FIELDS[key] : undefined;
-    if (text) {
+    if (key === "grade") {
+      // a pick from the school's list (ADR 0049); an old word is read through toGrade
+      if (v && !toGrade(v)) return { ok: false, error: `Pick a grade: ${GRADES.join(", ")}` };
+      edit.lead.grade = toGrade(v);
+    } else if (text) {
       if (v && v.length > text.max) return { ok: false, error: `${text.label} can be at most ${text.max} characters` };
       (edit[text.to] as Record<string, string | null>)[text.column] = v;
     } else if (key === "child_dob") {
@@ -266,9 +271,11 @@ export interface BoardFilter {
   grade: string;
   source: string;
   stuckOnly: boolean;
+  /** Only open leads at least this many days in their stage (0 = any; the 7 / 14 / 30 day tags). */
+  minDays: number;
 }
 
-export const NO_FILTER: BoardFilter = { q: "", campus: "", grade: "", source: "", stuckOnly: false };
+export const NO_FILTER: BoardFilter = { q: "", campus: "", grade: "", source: "", stuckOnly: false, minDays: 0 };
 
 type FilterableDeal = {
   stage_id: string;
@@ -293,13 +300,21 @@ export function filterBoard<T extends FilterableDeal>(
       if (!text.includes(q) && !(qDigits && digits(contact?.phone ?? "").includes(qDigits))) return false;
     }
     if (f.campus && lead?.campus?.label !== f.campus) return false;
-    if (f.grade && lead?.grade !== f.grade) return false;
+    if (f.grade && gradeLabel(lead?.grade) !== f.grade) return false;
     if (f.source && lead?.source?.label !== f.source) return false;
     if (f.stuckOnly && !(lead && !lead.exit && !lead.admitted_at && isStuck(lead.days_in_stage, stuckAfter[stage_id])))
       return false;
+    if (f.minDays && !(lead && !lead.exit && !lead.admitted_at && (lead.days_in_stage ?? 0) >= f.minDays)) return false;
     return true;
   });
 }
+
+/** The time-in-stage tags (Nimish, 11 Dec): open leads at least 7 days, 2 weeks or a month in their stage. */
+export const AGE_TAGS = [
+  { days: 7, words: "7+ days" },
+  { days: 14, words: "2+ weeks" },
+  { days: 30, words: "1+ month" },
+] as const;
 
 /** The campus, grade and source choices present on the board (campuses in their settings order). */
 export function filterOptions(deals: readonly FilterableDeal[]): { campuses: string[]; grades: string[]; sources: string[] } {
@@ -309,7 +324,8 @@ export function filterOptions(deals: readonly FilterableDeal[]): { campuses: str
   const campusOrder = new Map(leads.flatMap((l) => (l.campus ? [[l.campus.label, l.campus.sort_order] as const] : [])));
   return {
     campuses: [...campusOrder.keys()].sort((a, b) => campusOrder.get(a)! - campusOrder.get(b)!),
-    grades: uniq(leads.map((l) => l.grade)),
+    // the school's fixed list (ADR 0049), then any old typed value nobody has mapped yet
+    grades: [...GRADES, ...uniq(leads.map((l) => l.grade)).filter((g) => !toGrade(g))],
     sources: uniq(leads.map((l) => l.source?.label)),
   };
 }

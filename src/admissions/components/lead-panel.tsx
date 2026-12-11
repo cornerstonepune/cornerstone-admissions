@@ -1,5 +1,6 @@
 "use client";
 
+import { GRADES, toGrade } from "@/admissions/lib/grades";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -179,7 +180,7 @@ export function EditForm({
   const initial: Record<string, string> = {
     child_name: lead.child_name ?? "",
     child_dob: lead.child_dob ?? "",
-    grade: lead.grade ?? "",
+    grade: toGrade(lead.grade) ?? "",
     campus_id: lead.campus_id ?? "",
     area: lead.area ?? "",
     source_id: lead.source_id ?? "",
@@ -231,7 +232,7 @@ export function EditForm({
       <Section title="Child">
         {text("child_name", "Name", { maxLength: 80 })}
         {text("child_dob", "Date of birth", { type: "date" })}
-        {text("grade", "Grade", { maxLength: 40 })}
+        {pick("grade", "Grade", GRADES.map((g) => ({ id: g, label: g })))}
         {pick("campus_id", "Campus", withCurrent(data.campuses, lead.campus_id, lead.campus))}
       </Section>
       <Section title="Parent">

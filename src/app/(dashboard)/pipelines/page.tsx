@@ -36,6 +36,7 @@ import { PageHead } from "@/admissions/components/page-head";
 import {
   filterBoard,
   filterOptions,
+  AGE_TAGS,
   LEAD_SUMMARY_SELECT,
   NO_FILTER,
   pipelineStats,
@@ -231,6 +232,11 @@ export default function PipelinesPage() {
     [deals, showClosed],
   );
   const options = useMemo(() => filterOptions(deals), [deals]);
+  // each time-in-stage tag's count, with the other filters as they are
+  const tagCounts = useMemo(() => {
+    const n = (over: Partial<typeof filter>) => filterBoard(visibleDeals, { ...filter, stuckOnly: false, minDays: 0, ...over }, stuckAfter).length;
+    return { all: n({}), stuck: n({ stuckOnly: true }), byDays: Object.fromEntries(AGE_TAGS.map((a) => [a.days, n({ minDays: a.days })])) };
+  }, [visibleDeals, filter, stuckAfter]);
   const boardDeals = useMemo(() => filterBoard(visibleDeals, filter, stuckAfter), [visibleDeals, filter, stuckAfter]);
 
   // Load stages + deals whenever selected pipeline changes.
@@ -489,14 +495,13 @@ export default function PipelinesPage() {
           <PipelineStats
             stats={stats}
             visits={visits}
-            stuckOnly={filter.stuckOnly}
-            onToggleStuck={() => setFilter((f) => ({ ...f, stuckOnly: !f.stuckOnly }))}
           />
           {hasLeads && (
             <PipelineFilters
               filter={filter}
               onChange={setFilter}
               options={options}
+              counts={tagCounts}
               shown={boardDeals.length}
               total={visibleDeals.length}
             />

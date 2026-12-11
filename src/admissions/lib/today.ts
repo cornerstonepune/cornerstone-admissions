@@ -1,6 +1,7 @@
 // The Today list (S-today, #69, ADR 0028, ADR 0043): who to call, who visits, who is stuck, and the one ranked "Do next"
 // list the screen shows. Pure: the API route reads the rows with the caller's RLS client and this turns them into the
 // lists, worst first. "Today" is the day in India.
+import { gradeLabel } from "./grades";
 import { isStuck, stuckAfterByStage, type AlertSetting } from "./pipeline";
 
 const HOUR = 3_600_000;
@@ -123,7 +124,7 @@ const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : -Infinit
 const latest = (isos: (string | null | undefined)[]) => Math.max(-Infinity, ...isos.map(ms));
 const iso = (t: number) => (Number.isFinite(t) ? new Date(t).toISOString() : null);
 
-export const familyOf = (l: LeadName) => `${l?.child_name || "Child"}${l?.grade ? ` (${l.grade})` : ""}`;
+export const familyOf = (l: LeadName) => `${l?.child_name || "Child"}${l?.grade ? ` (${gradeLabel(l.grade)})` : ""}`;
 
 /** Email when the task's notes ask to email, mail or send something; otherwise a call. */
 export const verbFor = (notes: string | null): Verb => (/\b(e-?mail|mail|send)/i.test(notes ?? "") ? "Email" : "Call");

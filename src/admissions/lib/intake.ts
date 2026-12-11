@@ -1,6 +1,7 @@
 // One door (M4, #67, ADR 0031). Every way an enquiry arrives (WhatsApp, staff quick-add, the website form) ends in
 // intake(): the phone in any format becomes M7's normalised digits, the date of birth picks the campus from the campus
 // settings, and intake_lead (migration 119) finds-or-creates the contact and opens or reuses its one lead in Enquiry.
+import { toGrade } from "./grades";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sheetPhone } from "./import";
@@ -120,8 +121,9 @@ export async function intake(db: SupabaseClient, accountId: string, input: Intak
       note: input.note,
       reopen: input.reopen ?? true,
       fill: input.fill ?? true,
-      grade: input.grade,
       ...route,
+      // only the school's grades are stored (ADR 0049); a word that isn't one is left for a person to set
+      grade: toGrade(route.grade ?? input.grade) ?? undefined,
     },
   });
   if (error) throw error;

@@ -1,0 +1,26 @@
+# ADR 0049 · One fixed grade list; lead cards show only what fits, the rest behind (i)
+
+Date: 2026-12-11 · Status: accepted (Nimish, live review of /pipelines)
+
+## Context
+Grades were free text (import sheet, website booking, WhatsApp intake, lead edit), so the board's grade filter listed
+"1" and "Grade 1", "Jr KG" and "K1", "Playgroup + Daycare". Lead cards cut names and parents mid-word. "Stuck only"
+was one checkbox; Nimish wants time-in-stage filters.
+
+## Decision
+- **Grades are Daycare, PG, Nursery, K1, K2, Grade 1 to Grade 5, and nothing else** (`src/admissions/lib/grades.ts`).
+  The lead edit form picks from the list; the edit API, the import and every intake store only these. `toGrade` maps
+  old words (Jr KG/LKG to K1, Sr KG/UKG to K2, Playgroup to PG, "1"/G1/Class 1 to Grade 1); a word it can't map (e.g.
+  "Playgroup + Daycare") is shown as typed until a person sets it. Screens read grades through `gradeLabel`, so they show
+  the school's words before the stored data is cleaned. The cleanup of stored grades is a migration that waits for
+  Nimish's OK on the mapping (live data).
+- **A lead card shows only what fits whole:** the child's name (up to two lines, never cut), the grade chip, the campus
+  in its colour and days in stage (amber chip when past its stage's limit). Parent, source, dates and the stuck limit sit
+  behind an (i) popover, formatted in the same colours. No "Admitted" chip in the Admitted column. A lead with no child
+  name reads "<parent>'s child", in muted italics.
+- **Time in stage is filter tags with counts** (console pattern): All, Stuck (past the stage's limit), 7+ days, 2+ weeks,
+  1+ month. The amber "stuck" button leaves the numbers line.
+
+## Consequences
+- Tests that pinned free-text grades now pin the list (pipeline-filter, calcom intake: "Jr KG" is stored as K1).
+- Adding a grade (e.g. Grade 6) is a one-line change to `GRADES` plus this ADR's list.
