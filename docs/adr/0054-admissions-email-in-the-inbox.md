@@ -41,3 +41,14 @@ system tags it, and each family page shows the whole history. Mock and self-crit
 - Sending attachments from the portal (reply from Gmail for now). Read state isn't written back to Gmail.
 - Email isn't on realtime: new mail shows on the next refresh (cron 5 min; the Inbox refreshes on focus).
 - Unverified until live: Gmail `after:<epoch>` search on this mailbox, and delegation of gmail.modify.
+
+## Amendment, 11 Dec 2026 (after the first live day)
+
+- The Inbox is two panes, like WhatsApp Web: list and one conversation. The family details panel starts closed.
+- List rows are one line of preview, truncated (Nimish: the wrapped rows looked crowded); the full text is on hover.
+- A family thread marks every switch between WhatsApp and email with a labelled line; email is a white card.
+- Not linked mail opens in one column with a slim "Not linked to a family" bar: best guess, search, New family, Not a parent.
+- Replies can carry up to 5 files, 4 MB together (the hosting limit on one request). Sent files get Gmail's ids.
+- Mail from system senders (no-reply, mailer-daemon) and lists (List-Unsubscribe, List-Id, bulk) is stored but
+  hidden, untagged and read, unless the address is a family's. Staff mail stays visible (forwards, web forms).
+- Large sends (files) go through Gmail's upload endpoint.

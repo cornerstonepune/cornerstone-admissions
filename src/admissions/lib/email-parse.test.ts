@@ -1,6 +1,6 @@
 // ADR 0054 · Reading a Gmail message: addresses, the new text vs the quoted history, HTML as text, attachments.
 import { describe, expect, it } from "vitest";
-import { htmlToText, parseAddress, parseAddressList, parseGmailMessage, replySubject, splitQuoted } from "./email-parse";
+import { htmlToText, isAutomated, parseAddress, parseAddressList, parseGmailMessage, replySubject, splitQuoted } from "./email-parse";
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 
@@ -90,4 +90,15 @@ it("replySubject adds Re: once", () => {
   expect(replySubject("Fees")).toBe("Re: Fees");
   expect(replySubject("RE: Fees")).toBe("RE: Fees");
   expect(replySubject("")).toBe("Re: Your message");
+});
+
+describe("isAutomated", () => {
+  const h = (headers: [string, string][]) => ({ mimeType: "text/plain", headers: headers.map(([name, value]) => ({ name, value })) });
+  it("marks list, bulk and auto-submitted mail; a person's email is not", () => {
+    expect(isAutomated(h([["From", "Priya <priya@gmail.com>"]]))).toBe(false);
+    expect(isAutomated(h([["List-Unsubscribe", "<mailto:u@et.com>"]]))).toBe(true);
+    expect(isAutomated(h([["Precedence", "bulk"]]))).toBe(true);
+    expect(isAutomated(h([["Auto-Submitted", "auto-generated"]]))).toBe(true);
+    expect(isAutomated(h([["Auto-Submitted", "no"]]))).toBe(false);
+  });
 });

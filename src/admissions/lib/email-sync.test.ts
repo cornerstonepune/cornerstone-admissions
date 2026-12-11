@@ -1,6 +1,6 @@
 // ADR 0054 · Which address is the parent's on an email, what is stored, and that the sync is off until set up.
 import { describe, expect, it } from "vitest";
-import { partyOf, rowFor, runEmailSync } from "./email-sync";
+import { isNoise, partyOf, rowFor, runEmailSync } from "./email-sync";
 import type { ParsedEmail } from "./email-parse";
 
 const MAILBOX = "admissions@cornerstoneschool.in";
@@ -18,6 +18,7 @@ const base: ParsedEmail = {
   attachments: [],
   sentAt: "2026-12-11T05:00:00.000Z",
   labels: ["INBOX"],
+  automated: false,
 };
 
 describe("partyOf", () => {
@@ -38,4 +39,17 @@ describe("rowFor", () => {
 
 it("does nothing until the mailbox is set up", async () => {
   expect(await runEmailSync(new Date(), fetch, null)).toMatchObject({ stored: 0, skipped: "not configured" });
+});
+
+describe("isNoise", () => {
+  it("hides system senders and list mail; a parent's mail, and staff forwarding one, stay", () => {
+    const person = { automated: false };
+    expect(isNoise(person, "priya@gmail.com")).toBe(false);
+    expect(isNoise(person, "info@priyas-bakery.in")).toBe(false);
+    expect(isNoise(person, "news.reader@gmail.com")).toBe(false);
+    expect(isNoise(person, "akanksha@cornerstoneschool.in")).toBe(false);
+    expect(isNoise(person, "mail-noreply@google.com")).toBe(true);
+    expect(isNoise(person, "no-reply@cal.com")).toBe(true);
+    expect(isNoise({ automated: true }, "aryan.fotedar@timesinternet.in")).toBe(true);
+  });
 });

@@ -11,7 +11,7 @@ import {
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X, Mail } from "lucide-react";
+import { Search, ChevronDown, X, Mail, MessageCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
@@ -235,7 +235,7 @@ export function ConversationList({
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-80">
+    <div className="flex h-full w-full flex-col bg-card">
       {/* Search + Filter */}
       <div className="space-y-2 border-b border-border p-3">
         <div className="relative">
@@ -504,12 +504,14 @@ function ConversationItem({
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          {/* Never cut (Nimish, 11 Dec): the last message wraps. A mail mark when it was an email (ADR 0054). */}
-          <p className="flex min-w-0 items-baseline gap-1 break-words text-xs text-muted-foreground">
+          {/* One line, like WhatsApp Web; the channel of the last word in front of it (ADR 0054). */}
+          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground" title={conversation.last_message_text ?? undefined}>
             {lastWasEmail ? (
-              <Mail aria-label="Email" className="relative top-0.5 h-3 w-3 shrink-0 text-[var(--kind-objective)]" />
-            ) : null}
-            <span className="min-w-0">{conversation.last_message_text || t("noMessagesYet")}</span>
+              <Mail aria-label="Email" className="h-3 w-3 shrink-0 text-[var(--kind-objective)]" />
+            ) : (
+              <MessageCircle aria-label="WhatsApp" className="h-3 w-3 shrink-0 text-[var(--state-ok)]" />
+            )}
+            <span className="min-w-0 truncate">{conversation.last_message_text || t("noMessagesYet")}</span>
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (

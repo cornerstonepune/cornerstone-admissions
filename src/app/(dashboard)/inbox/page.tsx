@@ -27,7 +27,7 @@ import { parseInboxFilter } from "@/lib/inbox/inbox-filters";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { toast } from "sonner";
-import { WifiOff } from "lucide-react";
+import { Mail, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   applyMessageUpdate,
@@ -38,7 +38,7 @@ import {
 
 // Remembers the agent's show/hide choice for the desktop contact panel
 // across reloads and sessions (device-scoped, like the theme prefs).
-const CONTACT_PANEL_STORAGE_KEY = "wacrm:inbox:contact-panel-open";
+const CONTACT_PANEL_STORAGE_KEY = "wacrm:inbox:contact-panel-open:v2";
 
 // The width at which the contact panel fits beside the thread, matching the
 // `lg:` prefix on its wrapper below (Tailwind's `lg` is 64rem). Kept next to
@@ -92,7 +92,8 @@ function InboxPageInner() {
    * `false` synchronously would produce a hydration mismatch. The effect
    * below reconciles to the stored value right after mount instead.
    */
-  const [contactPanelOpen, setContactPanelOpen] = useState(true);
+  // closed by default (ADR 0054 follow-up): two panes, list and conversation; the header toggle opens the details
+  const [contactPanelOpen, setContactPanelOpen] = useState(false);
   useEffect(() => {
     try {
       const stored = localStorage.getItem(CONTACT_PANEL_STORAGE_KEY);
@@ -615,22 +616,19 @@ function InboxPageInner() {
     onSent: inboxEmail.reload,
   });
   const showUnlinked = channel === "unlinked";
+  const emailFamilies = conversations.filter((c) => emailIds.has(c.id)).length;
 
   return (
     <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
-      <div className="shrink-0 border-b border-border px-[var(--space-3)] pt-[var(--space-2)]">
-        <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
-          <PageHead
-            eyebrow="Daily work"
-            title="Inbox"
-            purpose="Every message from parents, on WhatsApp and to admissions@, one thread per family. Pick one to read and reply."
-          />
-          <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-            <PhoneAlerts />
-            <NewChat />
-          </div>
-        </div>
-        <div className="pb-[var(--space-2)]">
+      {/* on a phone an open conversation gets the whole screen, like WhatsApp: the page head comes back with ‹ Inbox */}
+      <div
+        className={cn(
+          "shrink-0 border-b border-border px-[var(--space-3)] py-[var(--space-2)]",
+          (showUnlinked ? activeSender : hasActiveConv) ? "hidden lg:block" : "",
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-x-[var(--space-3)] gap-y-[var(--space-1)]">
+          <PageHead eyebrow="Daily work" title="Inbox" purpose="WhatsApp and admissions@ email, one thread per family." />
           <ChannelTags
             value={channel}
             onChange={(c) => {
@@ -638,9 +636,13 @@ function InboxPageInner() {
               setActiveParty(null);
             }}
             all={conversations.length}
-            email={conversations.filter((c) => emailIds.has(c.id)).length}
+            email={emailFamilies + inboxEmail.unlinked.length}
             unlinked={inboxEmail.unlinked.length}
           />
+          <div className="ml-auto flex flex-wrap items-center gap-[var(--space-2)]">
+            <PhoneAlerts />
+            <NewChat />
+          </div>
         </div>
       </div>
       {/* WhatsApp connection banner — in the flex column, not absolute,
@@ -660,14 +662,30 @@ function InboxPageInner() {
             thread can occupy the full width. Always visible on lg+. */}
         <div
           className={cn(
-            "flex h-full min-w-0 flex-1 lg:flex-none",
+            "h-full min-w-0 flex-1 flex-col border-[var(--line-control)] lg:w-96 lg:flex-none lg:border-r-2",
             (showUnlinked ? activeSender : hasActiveConv) ? "hidden lg:flex" : "flex",
           )}
         >
+          {channel === "email" && inboxEmail.unlinked.length ? (
+            <button
+              type="button"
+              className="flex shrink-0 items-center gap-[var(--space-1)] border-b border-[var(--line)] bg-[var(--state-late-bg)] px-[var(--space-3)] py-[var(--space-1)] text-left text-meta"
+              onClick={() => {
+                setChannel("unlinked");
+                setActiveParty(null);
+              }}
+            >
+              <span className="size-2 shrink-0 rounded-full bg-[var(--state-late)]" />
+              <b className="font-semibold text-[var(--ink)]">
+                {inboxEmail.unlinked.length} {inboxEmail.unlinked.length === 1 ? "sender" : "senders"} not linked to a family
+              </b>
+              <span className="ml-auto text-[var(--action)]">Open</span>
+            </button>
+          ) : null}
           {showUnlinked ? (
             <UnlinkedList senders={inboxEmail.unlinked} active={activeParty} onSelect={setActiveParty} />
           ) : null}
-          <div className={showUnlinked ? "hidden" : "contents"}>
+          <div className={showUnlinked ? "hidden" : "flex min-h-0 flex-1"}>
           <ConversationList
             activeConversationId={activeConversation?.id ?? null}
             onSelect={handleSelectConversation}
@@ -692,7 +710,7 @@ function InboxPageInner() {
             its share and pushes the contact-sidebar panel off-screen
             on the right. Issue #165. */}
         {showUnlinked ? (
-          <div className={cn("h-full min-w-0 flex-1 lg:flex", activeSender ? "flex" : "hidden lg:flex")}>
+          <div className={cn("h-full min-w-0 flex-1", activeSender ? "flex" : "hidden lg:flex")}>
             {activeSender ? (
               <UnlinkedThread
                 key={activeSender.party}
@@ -711,16 +729,20 @@ function InboxPageInner() {
                 }}
               />
             ) : (
-              <p className="m-auto max-w-sm p-[var(--space-4)] text-center text-meta text-[var(--ink-muted)]">
-                Emails to admissions@ from addresses no family has. Open one and link it to its family; their next email
-                files itself.
-              </p>
+              <div className="m-auto grid max-w-sm justify-items-center gap-[var(--space-1)] p-[var(--space-4)] text-center">
+                <Mail aria-hidden className="size-8 text-[var(--kind-objective)]" />
+                <b className="text-body font-semibold">Emails from new addresses</b>
+                <p className="m-0 text-meta text-[var(--ink-muted)]">
+                  Open one and link it to its family. Their next email then files itself.
+                </p>
+              </div>
             )}
           </div>
         ) : null}
+        {/* only ever one conversation pane: hidden outright under Not linked (lg:flex must not bring it back) */}
         <div
           className={cn(
-            "flex h-full min-w-0 flex-1 lg:flex",
+            "h-full min-w-0 flex-1",
             showUnlinked ? "hidden" : hasActiveConv ? "flex" : "hidden lg:flex",
           )}
         >

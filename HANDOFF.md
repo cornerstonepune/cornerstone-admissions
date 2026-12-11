@@ -6,6 +6,9 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 **Milestone:** M7 live for testing · **Branch:** claude/project-thread-bfdyqa
 
 ## State
+- 11 Dec evening: email LIVE (migration 133 applied, deployed, Google env set; first sync stored 6, calendar wrote 3 visits).
+  Round 2 (this branch): two-pane Inbox, compact rows, link bar for Not linked, WhatsApp/Email divider lines,
+  attach files to replies (5 files, 4 MB: the Vercel request limit), noise (no-reply, list mail) stored hidden.
 - ADR 0054: admissions@ email in the Inbox, one thread per family (WhatsApp + email), Not linked list with Link to
   family, reply by email from admissions@, system tags, family timeline with WhatsApp + email.
 - Migration 133 `email_messages` + `link_email_sender()`; redeem_invitation counts it. db/schema.sql regenerated.
