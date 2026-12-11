@@ -1,5 +1,7 @@
 "use client"
 
+import { PageHead } from "@/admissions/components/page-head";
+
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -163,10 +165,7 @@ export default function AutomationsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("subtitle")}
-          </p>
+          <PageHead eyebrow="Setup" title={t("title")} purpose={t("subtitle")} />
         </div>
         <GatedButton
           canAct={canCreate}

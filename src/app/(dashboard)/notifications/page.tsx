@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHead } from "@/admissions/components/page-head";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -214,24 +216,20 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t("title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("description")}
-          </p>
+          <PageHead eyebrow="Daily work" title={t("title")} purpose={t("description")} />
         </div>
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
+          className="b-act"
+          data-action="check"
           disabled={unreadIds.length === 0 || markingAll}
           onClick={markAllRead}
         >
-          {markingAll ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <CheckCheck className="h-4 w-4" />
-          )}
+          <span className="b-act-i" aria-hidden>
+            {markingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
+          </span>
           {t("markAllRead")}
-        </Button>
+        </button>
       </div>
 
       {notifications.length === 0 ? (

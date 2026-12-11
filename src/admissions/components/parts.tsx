@@ -20,7 +20,7 @@ export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode
     <span
       data-block="StatusChip"
       data-state={tone}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold ${cls}`}
+      className={`inline-flex min-h-[var(--space-4)] items-center gap-1 whitespace-nowrap rounded-full px-2 text-label font-semibold ${cls}`}
     >
       <Icon aria-hidden className="size-3" />
       {children}
@@ -155,5 +155,24 @@ export function Timeline({ entries }: { entries: readonly Entry[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The school's stage for a grade (the console's colours): early years, kindergarten, primary. Unknown words stay grey. */
+export function gradeStage(grade: string | null | undefined): "early" | "kg" | "primary" | undefined {
+  const g = (grade ?? "").toLowerCase();
+  if (!g) return undefined;
+  if (/grade|^g\s?\d|class\s?\d|^\d/.test(g)) return "primary";
+  if (/k1|k2|kg|jr|sr|junior|senior/.test(g)) return "kg";
+  if (/play|nursery|pg|daycare|toddler|pre/.test(g)) return "early";
+  return undefined;
+}
+
+/** A grade as a chip in its stage colour (blocks.css .b-gchip). */
+export function GradeChip({ grade }: { grade: string }) {
+  return (
+    <span data-block="GradeChip" className="b-gchip" data-stage={gradeStage(grade)}>
+      {grade}
+    </span>
   );
 }

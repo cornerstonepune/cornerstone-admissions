@@ -1,5 +1,160 @@
-/* The frame's share of the platform's blocks.css (design/platform/components/blocks.css); later screens port the rules they use. */
+/* The Cornerstone kit, by value (docs/adr/0048): the console's live UX kit (ADR 0213 there) re-written for admissions.
+   Same class names as the console so the two apps read as one family; no file is shared or imported. Tokens only.
+   Phone = under 701 px, admissions' one breakpoint (ADR 0019). */
 @layer components {
   /* an icon in a flex row keeps its size */
   [data-block] svg[data-icon] { flex: none; }
+
+  /* ── States: a chip is an icon, a word and a colour (DESIGN.md §3) ── */
+  [data-state="ok"] { --c: var(--state-ok); --cb: var(--state-ok-bg); }
+  [data-state="wait"] { --c: var(--state-wait); --cb: var(--state-wait-bg); }
+  [data-state="late"] { --c: var(--state-late); --cb: var(--state-late-bg); }
+  [data-state="quiet"] { --c: var(--state-quiet); --cb: var(--state-quiet-bg); }
+
+  /* ── Typed actions: one icon and one colour per kind, everywhere (console P2) ── */
+  [data-action="take"] { --act: var(--kind-child); --act-bg: var(--kind-child-bg); }
+  [data-action="upload"] { --act: var(--kind-activity); --act-bg: var(--kind-activity-bg); }
+  [data-action="check"] { --act: var(--kind-assessment); --act-bg: var(--kind-assessment-bg); }
+  [data-action="sign"] { --act: var(--state-ok); --act-bg: var(--state-ok-bg); }
+  [data-action="send"] { --act: var(--kind-objective); --act-bg: var(--kind-objective-bg); }
+  [data-action="print"] { --act: var(--kind-period); --act-bg: var(--kind-period-bg); }
+  [data-action="make"] { --act: var(--action); --act-bg: var(--action-soft); }
+  [data-action="pay"] { --act: var(--kind-note); --act-bg: var(--kind-note-bg); }
+  .b-act {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    min-height: calc(var(--tap) - var(--space-0)); padding: 0 var(--space-2) 0 var(--space-0);
+    border: 1px solid var(--line-control); border-radius: var(--radius-control);
+    background: var(--ground); color: var(--ink); font: inherit; font-size: var(--text-secondary); font-weight: 600;
+    white-space: nowrap; cursor: pointer; text-decoration: none;
+  }
+  .b-act:hover { border-color: var(--ink-faint); text-decoration: none; }
+  .b-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .b-act:disabled, .b-act[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+  .b-act-i {
+    display: inline-grid; place-items: center; width: calc(var(--space-4) + var(--space-0)); height: calc(var(--space-4) + var(--space-0));
+    border-radius: var(--radius-small); background: var(--act-bg, var(--surface)); color: var(--act, var(--ink));
+  }
+  .b-act-i svg { width: var(--space-3); height: var(--space-3); }
+  .b-act-primary { min-height: var(--tap); padding-right: var(--space-3); background: var(--act, var(--action)); color: var(--action-ink); font-size: var(--text-body); border-color: transparent; }
+  .b-act-primary .b-act-i { background: var(--glass); color: var(--action-ink); }
+  .b-act-primary:hover { filter: brightness(1.08); border-color: transparent; }
+
+  /* ── Filter tags with counts over one table (console: b-seg[data-segments]) ── */
+  .b-seg {
+    display: inline-flex; gap: calc(var(--space-0) / 2); max-width: 100%; overflow-x: auto;
+    padding: calc(var(--space-0) * 0.75); border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--ground);
+  }
+  .b-seg > :is(a, button) {
+    display: inline-flex; align-items: center; gap: var(--space-1); flex-shrink: 0; height: 28px; padding: 0 var(--space-2);
+    border: 0; border-radius: var(--radius-small); background: transparent; color: var(--ink-muted); font: inherit;
+    font-size: var(--text-secondary); white-space: nowrap; text-decoration: none; cursor: pointer;
+  }
+  .b-seg > :is(a, button) > b { font-family: var(--font-num); font-weight: 500; color: var(--ink-faint); }
+  .b-seg > :is(a, button):hover { color: var(--ink); }
+  .b-seg > :is([aria-current], [aria-pressed="true"]) { background: var(--action-soft); color: var(--action-soft-ink); box-shadow: var(--shadow-card); font-weight: 600; }
+  .b-seg > :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* ── Stat pills: one compact row; the space goes to tables ── */
+  .b-stats { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .b-stat {
+    display: inline-flex; align-items: baseline; gap: var(--space-1); min-height: calc(var(--tap) - var(--space-1));
+    padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control);
+    background: var(--ground); color: var(--ink-muted); white-space: nowrap; text-decoration: none;
+  }
+  a.b-stat:hover { border-color: var(--ink-faint); text-decoration: none; }
+  .b-stat-n { font-family: var(--font-num); font-size: var(--text-figure); line-height: var(--lh-figure); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--ink); }
+  .b-stat[data-state] .b-stat-n { color: var(--c); }
+  .b-stat-l { font-size: var(--text-secondary); line-height: var(--lh-secondary); color: var(--ink-muted); }
+
+  /* ── Grade chips in the school's stage colours ── */
+  .b-gchip {
+    display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill);
+    background: var(--surface); color: var(--ink); font-size: var(--text-label); line-height: var(--lh-label); font-weight: 600; white-space: nowrap;
+  }
+  .b-gchip[data-stage="early"] { background: var(--stage-early-bg); color: var(--stage-early); }
+  .b-gchip[data-stage="kg"] { background: var(--stage-kg-bg); color: var(--stage-kg); }
+  .b-gchip[data-stage="primary"] { background: var(--stage-primary-bg); color: var(--stage-primary); }
+
+  /* ── Sections: a heading, a count, why, and the block ── */
+  .b-sec { min-width: 0; scroll-margin-top: var(--space-5); }
+  .b-sec + .b-sec { margin-top: var(--space-5); }
+  .b-sec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-2); }
+  .b-sec-h h2 { margin: 0; font-size: var(--text-title-section); line-height: var(--lh-title-section); font-weight: 600; color: var(--ink); }
+  .b-sec-n { color: var(--ink-muted); font-size: var(--text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .b-sec-why { color: var(--ink-muted); font-size: var(--text-secondary); }
+  .b-sec-aside { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; font-size: var(--text-secondary); }
+
+  /* ── Embossed tables: a grey tray of white raised cells, bold ink headings (console table.grid) ── */
+  .data-table { min-width: 0; max-width: 100%; overflow-x: auto; border-radius: var(--radius-card); background: var(--surface); }
+  table.grid {
+    display: table; width: 100%; border-collapse: separate; border-spacing: var(--space-0);
+    font-size: var(--text-body); line-height: var(--lh-body); background: var(--surface);
+  }
+  table.grid th {
+    padding: var(--space-1) var(--space-2); border: 0; background: var(--surface); color: var(--ink);
+    font-size: var(--text-secondary); font-weight: 700; text-align: left; white-space: nowrap;
+  }
+  table.grid thead th { position: sticky; top: 0; z-index: 2; height: 36px; background: var(--surface); }
+  table.grid td {
+    height: calc(var(--tap) - var(--space-0)); padding: var(--space-0) var(--space-2); vertical-align: middle;
+    border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ground); box-shadow: var(--shadow-tile);
+  }
+  table.grid td:first-child { color: var(--ink); font-weight: 500; }
+  table.grid :is(th, td).num, table.grid td.date { text-align: right; white-space: nowrap; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  table.grid td.num { font-weight: 500; }
+  table.grid td.date { text-align: left; }
+  table.grid :is(th, td).act { width: 1%; text-align: right; white-space: nowrap; }
+  table.grid td.wrap { white-space: normal; }
+  table.grid td.pick, table.grid th.pick { width: calc(var(--tap) - var(--space-1)); padding: 0; text-align: center; }
+  table.grid tbody th { background: transparent; font-size: var(--text-label); font-weight: 600; vertical-align: top; }
+  table.grid tr.b-lane-row > th { padding: var(--space-1) var(--space-3); background: var(--ground); border-radius: var(--radius-control); font-size: var(--text-secondary); font-weight: 600; }
+  table.grid tr.b-lane-row h3 { display: flex; align-items: center; gap: var(--space-1); margin: 0; font: inherit; color: inherit; }
+  table.grid tr.b-lane-row[data-state] > th { color: var(--c); }
+  table.grid tr.b-lane-row .b-count { margin-left: var(--space-2); color: var(--ink-muted); font-weight: 400; }
+  table.grid td.b-lane-empty { color: var(--ink-muted); }
+  @media (hover: hover) and (pointer: fine) {
+    table.grid tbody tr:not(.b-lane-row):hover td { background: var(--highlight); }
+  }
+  table.grid tbody tr[data-selected] td { background: var(--highlight); }
+
+  /* phone: each row is a raised card; the first cell is its title, the state chip sits top right */
+  @media (max-width: 700px) {
+    table.grid.list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table.grid.list, table.grid.list tbody { display: block; background: transparent; }
+    table.grid.list tbody tr:not(.b-lane-row) {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-0) var(--space-3);
+      margin-bottom: var(--space-1); padding: var(--space-1) var(--space-2);
+      border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ground); box-shadow: var(--shadow-tile);
+    }
+    table.grid.list tbody tr.b-lane-row { display: block; margin: var(--space-2) 0 var(--space-1); }
+    table.grid.list tbody tr.b-lane-row > th { display: block; padding: 0; background: transparent; }
+    table.grid.list td {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--space-1);
+      min-width: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+      font-size: var(--text-secondary); text-align: left; white-space: normal; overflow-wrap: anywhere;
+    }
+    table.grid.list td::before { content: attr(data-label); flex-shrink: 0; color: var(--ink-faint); font-size: var(--text-caption); }
+    table.grid.list td:first-child { grid-column: 1 / -1; display: block; font-size: var(--text-body); font-weight: 600; }
+    table.grid.list tr:has(> td.state) > td:first-child { grid-column: 1; }
+    table.grid.list td.state { grid-area: 1 / 2; display: block; text-align: right; }
+    table.grid.list td:is(:first-child, .state, .act)::before { display: none; }
+    table.grid.list td.act { grid-column: 1 / -1; justify-content: flex-end; }
+    table.grid.list td.act:not(:has(a, button)) { display: none; }
+    table.grid.list td :is(a, button) { min-height: var(--tap); display: inline-flex; align-items: center; }
+    table.grid.list td.b-lane-empty { display: block; padding: var(--space-1) var(--space-2); }
+  }
+
+  /* ── Cards: one resting elevation ── */
+  .card { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--space-3); border-radius: var(--radius-card); background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); }
+}
+
+/* Tailwind's `.grid` utility (display: grid) sits in a later layer than the kit, so a table's display is set here,
+   outside the layers, where it wins. */
+table.grid { display: table; }
+@media (max-width: 700px) {
+  table.grid.list, table.grid.list tbody { display: block; }
+  table.grid.list tbody tr:not(.b-lane-row) { display: grid; }
+  table.grid.list td { display: flex; }
+  table.grid.list td:first-child, table.grid.list td.state, table.grid.list td.b-lane-empty { display: block; }
+  table.grid.list td.act:not(:has(a, button)) { display: none; }
 }

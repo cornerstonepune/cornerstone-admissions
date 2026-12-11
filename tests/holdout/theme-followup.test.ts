@@ -66,6 +66,7 @@ const SCALE = [
   "text-label",
   "text-eyebrow",
   "text-caption",
+  "text-meta", // ADR 0048: the console's 14 px secondary size
 ];
 
 describe("cn() knows every type-scale utility", () => {

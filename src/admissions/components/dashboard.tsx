@@ -118,7 +118,7 @@ export function AdmissionsDashboard({ inbox }: { inbox: ReactNode }) {
 
 function Family({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="justify-self-start text-start text-label font-semibold text-[var(--link)] underline-offset-2 hover:underline">
+    <button type="button" onClick={onOpen} className="justify-self-start text-start font-semibold text-[var(--link)] underline-offset-2 hover:underline">
       {name}
     </button>
   );
@@ -137,21 +137,37 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
           take={d.attention.length ? `${d.attention.length} to act on. The red ones are families waiting on us.` : "Nothing needs attention: no family waiting, nothing stuck."}
         >
           {d.attention.length > 0 && (
-            <ul className={`${CARD} m-0 grid list-none gap-[var(--space-0)] p-[var(--space-2)]`}>
-              {d.attention.slice(0, SHOWN).map((a) => (
-                <li key={a.key} className="grid min-w-0 border-b border-[var(--line)] py-[var(--space-0)] last:border-b-0">
-                  <Family name={a.family} onOpen={() => onOpen(a.leadId)} />
-                  <StatusNote tone={a.tone}>{a.words}</StatusNote>
-                </li>
-              ))}
-              {more > 0 && (
-                <li className="pt-[var(--space-1)] text-label">
-                  <Link href="/today" className="text-[var(--link)]">
-                    {more} more on Today
-                  </Link>
-                </li>
-              )}
-            </ul>
+            <div className="data-table">
+              <table aria-label="Needs attention" className="grid list">
+                <thead>
+                  <tr>
+                    <th scope="col">Family</th>
+                    <th scope="col">Why</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.attention.slice(0, SHOWN).map((a) => (
+                    <tr key={a.key}>
+                      <td>
+                        <Family name={a.family} onOpen={() => onOpen(a.leadId)} />
+                      </td>
+                      <td data-label="Why" className="wrap">
+                        <StatusNote tone={a.tone}>{a.words}</StatusNote>
+                      </td>
+                    </tr>
+                  ))}
+                  {more > 0 && (
+                    <tr>
+                      <td colSpan={2} className="b-lane-empty">
+                        <Link href="/today" className="text-[var(--link)]">
+                          {more} more on Today
+                        </Link>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
 
@@ -161,17 +177,30 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
           take={d.upcoming.length ? `${d.upcoming.length} booked; the next is ${familyOf(d.upcoming[0].lead)}, ${format(new Date(d.upcoming[0].starts_at), "EEE d MMM, HH:mm")}.` : "No visit booked in the next 7 days."}
         >
           {d.upcoming.length > 0 && (
-            <ul className={`${CARD} m-0 grid list-none gap-[var(--space-0)] p-[var(--space-2)]`}>
-              {d.upcoming.slice(0, SHOWN).map((v) => (
-                <li key={v.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[var(--space-2)] border-b border-[var(--line)] pb-[var(--space-1)] last:border-b-0">
-                  <span className="text-label tabular-nums text-[var(--ink-muted)]">{format(new Date(v.starts_at), "EEE d MMM, HH:mm")}</span>
-                  <span className="min-w-0">
-                    <Family name={familyOf(v.lead)} onOpen={() => onOpen(v.lead_id)} />
-                    {v.campus && <span className="text-caption text-[var(--ink-muted)]"> · {v.campus.label}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="data-table">
+              <table aria-label="Visits, next 7 days" className="grid list">
+                <thead>
+                  <tr>
+                    <th scope="col">Family</th>
+                    <th scope="col">When</th>
+                    <th scope="col">Campus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.upcoming.slice(0, SHOWN).map((v) => (
+                    <tr key={v.id}>
+                      <td>
+                        <Family name={familyOf(v.lead)} onOpen={() => onOpen(v.lead_id)} />
+                      </td>
+                      <td data-label="When" className="date">
+                        {format(new Date(v.starts_at), "EEE d MMM, HH:mm")}
+                      </td>
+                      <td data-label="Campus">{v.campus?.label ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
       </div>

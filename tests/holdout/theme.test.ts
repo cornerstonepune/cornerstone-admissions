@@ -64,10 +64,11 @@ describe("the bridge (hidden)", () => {
 });
 
 describe("fonts and the held light scheme (hidden)", () => {
-  it("loads Source Serif 4 and Source Sans 3 into --font-serif and --font-sans; Inter is gone", () => {
-    expect(layout).toMatch(/Source_Serif_4\(\s*\{[^}]*variable:\s*["']--font-serif["']/);
-    expect(layout).toMatch(/Source_Sans_3\(\s*\{[^}]*variable:\s*["']--font-sans["']/);
-    expect(layout).not.toMatch(/\bInter\b/);
+  // ADR 0048 (supersedes 0003's fonts): the console's type, Inter for words and Geist for figures; no serif left.
+  it("loads Inter into --font-sans and Geist into --font-num; the Source fonts are gone", () => {
+    expect(layout).toMatch(/Inter\(\s*\{[^}]*variable:\s*["']--font-sans["']/);
+    expect(layout).toMatch(/Geist\(\s*\{[^}]*variable:\s*["']--font-num["']/);
+    expect(layout).not.toMatch(/Source_Serif_4|Source_Sans_3/);
   });
 
   it("drops the theme boot script and data-mode switching on <html>", () => {

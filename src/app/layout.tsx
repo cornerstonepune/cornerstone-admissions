@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
-import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { Geist, Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
 
-const sans = Source_Sans_3({ variable: "--font-sans", subsets: ["latin"] });
-const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"] });
+// The console's type (docs/adr/0048): Inter for words, Geist for figures; served by next/font, so no page asks a font host.
+const sans = Inter({ variable: "--font-sans", subsets: ["latin"] });
+const num = Geist({ variable: "--font-num", subsets: ["latin"] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
@@ -19,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const metadata: Metadata = {
   title: {
-    default: "wacrm",
-    template: "%s — wacrm",
+    default: "Cornerstone Admissions",
+    template: "%s · Cornerstone Admissions",
   },
   robots: {
     index: false,
@@ -37,7 +38,7 @@ const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020617",
+  themeColor: "#ffffff",
   colorScheme: "light",
 };
 
@@ -53,7 +54,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-scheme="light"
-      className={`${sans.variable} ${serif.variable} h-full antialiased`}
+      className={`${sans.variable} ${num.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground font-sans">
         <NextIntlClientProvider messages={messages} locale={locale}>
