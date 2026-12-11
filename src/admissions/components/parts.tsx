@@ -20,7 +20,7 @@ export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode
     <span
       data-block="StatusChip"
       data-state={tone}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold ${cls}`}
+      className={`inline-flex min-h-[var(--space-4)] items-center gap-1 whitespace-nowrap rounded-full px-2 text-label font-semibold ${cls}`}
     >
       <Icon aria-hidden className="size-3" />
       {children}

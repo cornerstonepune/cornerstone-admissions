@@ -1,7 +1,11 @@
 # Cornerstone Admissions: the design language
 
-The design authority for this repo (ADR 0003). It is the Cornerstone platform's design language ("B rich"), copied
-once on 25 Nov 2026 and adapted to admissions. The original is kept unedited in `design/platform/DESIGN.md` for
+The design authority for this repo (ADR 0003, values replaced by ADR 0048). Since 11 Dec 2026 admissions wears the
+Cornerstone console's live UX kit (Uptimo look: white ground, navy action, Inter, embossed tables, typed actions, filter
+tags), copied by value into `design/tokens.css` and `src/admissions/styles/blocks.css` with the console's class names.
+Where this file still describes the 25 Nov look (serif titles, basalt bar, clay action), ADR 0048 and the token file
+win. It began as the Cornerstone platform's design language ("B rich"), copied once on 25 Nov 2026 and adapted to
+admissions. The original is kept unedited in `design/platform/DESIGN.md` for
 reference. Values live in `design/tokens.css`; this file names them and says how to use them. Where the two disagree,
 `design/tokens.css` wins and this file is wrong.
 

@@ -1,8 +1,9 @@
 "use client";
 
-// S-today (#69, ADR 0043, ADR 0045): Lakshmi ma'am's day on one screen, without scrolling: today's visits on a strip, then
-// the "Do next" list split by what it takes, side by side: reply to parents, calls, emails to send, stuck leads to nudge.
-// Each card shows its first four (still most urgent first) and the rest on demand; the calls logged today fold away.
+// S-today (#69, ADR 0043, ADR 0045, ADR 0048): Lakshmi ma'am's day on one screen: today's visits on a strip, then the
+// "Do next" list as one table in lanes by what it takes (the console's lane table): reply to parents, calls, emails to
+// send, stuck leads to nudge. Each lane shows its first four (still most urgent first) and the rest on demand; the calls
+// logged today fold away.
 // Choosing a family opens the lead panel (S-lead).
 import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
@@ -11,7 +12,7 @@ import { BellRing, CalendarCheck, Mail, MessageCircleReply, Phone, type LucideIc
 import { Button } from "@/components/ui/button";
 import { LeadPanel } from "./lead-panel";
 import { PageHead } from "./page-head";
-import { StatusChip, StatusNote, Timeline } from "./parts";
+import { StatusChip, Timeline } from "./parts";
 import { familyOf, type NextRow, type Today, type Verb } from "@/admissions/lib/today";
 
 const time = (iso: string) => format(new Date(iso), "HH:mm");
@@ -28,65 +29,83 @@ const GROUPS: readonly { verb: Verb; title: string; why: string; empty: string; 
   { verb: "Nudge", title: "Stuck", why: "too long in one stage", empty: "Nothing stuck.", icon: BellRing, kind: "objective" },
 ];
 
+const COLS = 4;
+
 function Row({ row, active, onOpen }: { row: NextRow; active: boolean; onOpen: () => void }) {
   return (
-    <li className="border-b border-[var(--line)] last:border-b-0">
-      <button
-        type="button"
-        onClick={onOpen}
-        data-kind={row.kind}
-        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-[var(--space-2)] px-[var(--space-2)] py-[var(--space-1)] text-start hover:bg-[var(--surface)] ${active ? "bg-[var(--action-soft)]" : ""}`}
-      >
-        <span className="truncate text-label font-semibold">{row.family}</span>
-        <span className="whitespace-nowrap">
-          <StatusNote tone={row.late ? "late" : "wait"}>{row.chip ?? `Due ${time(row.dueAt!)}`}</StatusNote>
-        </span>
-        <span className="col-span-2 truncate text-caption text-[var(--ink-muted)]">
-          {row.parent ? `${row.parent} · ` : null}
-          {row.line}
-        </span>
-      </button>
-    </li>
+    <tr data-selected={active || undefined}>
+      <td data-label="Family">
+        <div>
+          <div>
+            <button type="button" onClick={onOpen} data-kind={row.kind} className="text-start font-semibold text-[var(--link)] hover:underline">
+              {row.family}
+            </button>
+          </div>
+          {row.parent ? <div className="text-secondary font-normal text-[var(--ink-muted)]">{row.parent}</div> : null}
+        </div>
+      </td>
+      <td data-label="What to do" className="wrap">
+        {row.line}
+      </td>
+      <td data-label="Due" className="state">
+        <StatusChip tone={row.late ? "late" : "wait"}>{row.chip ?? `Due ${time(row.dueAt!)}`}</StatusChip>
+      </td>
+      <td className="act">
+        <button type="button" onClick={onOpen} className="b-act" data-action={ACTION[row.verb]}>
+          <span className="b-act-i" aria-hidden>
+            <VerbIcon verb={row.verb} />
+          </span>
+          {VERB_WORD[row.verb]}
+        </button>
+      </td>
+    </tr>
   );
 }
 
+/** The typed action each lane takes (the console's action kinds): replying and emailing send, calling and nudging take. */
+const ACTION: Record<Verb, string> = { Reply: "send", Call: "take", Email: "send", Nudge: "take" };
+const VERB_WORD: Record<Verb, string> = { Reply: "Reply", Call: "Call", Email: "Email", Nudge: "Nudge" };
+function VerbIcon({ verb }: { verb: Verb }) {
+  const Icon = GROUPS.find((g) => g.verb === verb)!.icon;
+  return <Icon className="size-4" />;
+}
+
+/** One lane of the Do next table: a heading row (what it takes, why, how many), then its families, most urgent first. */
 function Group({ group, rows, open, onOpen }: { group: (typeof GROUPS)[number]; rows: NextRow[]; open: string | null; onOpen: (leadId: string) => void }) {
   const [all, setAll] = useState(false);
   const { icon: Icon, kind } = group;
   const shown = all ? rows : rows.slice(0, TOP);
   return (
-    <section aria-label={group.title} data-group={group.verb} className={`${CARD} grid min-w-0 content-start overflow-hidden`}>
-      <header className="flex items-center gap-[var(--space-2)] border-b border-[var(--line)] px-[var(--space-2)] py-[var(--space-2)]">
-        <span
-          aria-hidden
-          style={{ color: `var(--kind-${kind})`, background: `var(--kind-${kind}-bg)` }}
-          className="grid size-[var(--space-4)] shrink-0 place-items-center rounded-[var(--radius-control)]"
-        >
-          <Icon className="size-4" />
-        </span>
-        <span className="grid min-w-0 flex-1">
-          <h2 className="truncate text-label font-semibold text-[var(--ink)]">{group.title}</h2>
-          <span className="truncate text-caption text-[var(--ink-muted)]">{group.why}</span>
-        </span>
-        <span data-count style={{ color: rows.length ? `var(--kind-${kind})` : undefined }} className="text-title-section font-semibold tabular-nums text-[var(--ink-muted)]">
-          {rows.length}
-        </span>
-      </header>
+    <tbody aria-label={group.title} data-group={group.verb}>
+      <tr className="b-lane-row">
+        <th colSpan={COLS} scope="colgroup" style={{ color: `var(--kind-${kind})` }}>
+          <h3>
+            <Icon aria-hidden className="size-4" />
+            {group.title}
+            <span data-count className="font-semibold tabular-nums">{rows.length}</span>
+            <span className="b-count">{group.why}</span>
+          </h3>
+        </th>
+      </tr>
       {rows.length ? (
-        <ul className="m-0 grid list-none p-0">
-          {shown.map((r) => (
-            <Row key={r.key} row={r} active={open === r.leadId} onOpen={() => onOpen(r.leadId)} />
-          ))}
-        </ul>
+        shown.map((r) => <Row key={r.key} row={r} active={open === r.leadId} onOpen={() => onOpen(r.leadId)} />)
       ) : (
-        <p className="px-[var(--space-2)] py-[var(--space-2)] text-caption text-[var(--ink-muted)]">{group.empty}</p>
+        <tr>
+          <td colSpan={COLS} className="b-lane-empty">
+            {group.empty}
+          </td>
+        </tr>
       )}
       {rows.length > TOP ? (
-        <Button variant="ghost" size="sm" className="m-[var(--space-1)] justify-self-start" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all (${rows.length})`}
-        </Button>
+        <tr>
+          <td colSpan={COLS} className="b-lane-empty">
+            <button type="button" className="font-semibold text-[var(--link)] hover:underline" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all (${rows.length})`}
+            </button>
+          </td>
+        </tr>
       ) : null}
-    </section>
+    </tbody>
   );
 }
 
@@ -154,11 +173,30 @@ export function TodayScreen() {
           ) : null}
 
           {data.next.length ? (
-            <div aria-label="Do next" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(var(--space-7)*2.5)),1fr))] items-stretch gap-[var(--space-2)]">
-              {GROUPS.map((g) => (
-                <Group key={g.verb} group={g} rows={data.next.filter((r) => r.verb === g.verb)} open={open} onOpen={setOpen} />
-              ))}
-            </div>
+            <section className="b-sec" aria-labelledby="do-next">
+              <div className="b-sec-h">
+                <h2 id="do-next">Do next</h2>
+                <span className="b-sec-n">{data.next.length}</span>
+                <span className="b-sec-why">A parent waiting comes first, then calls, emails, and leads stuck in one stage.</span>
+              </div>
+              <div className="data-table">
+                <table aria-label="Do next" className="grid list">
+                  <thead>
+                    <tr>
+                      <th scope="col">Family</th>
+                      <th scope="col">What to do</th>
+                      <th scope="col">Due</th>
+                      <th scope="col" className="act">
+                        <span className="sr-only">Action</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  {GROUPS.map((g) => (
+                    <Group key={g.verb} group={g} rows={data.next.filter((r) => r.verb === g.verb)} open={open} onOpen={setOpen} />
+                  ))}
+                </table>
+              </div>
+            </section>
           ) : (
             <p data-block="EmptyState" className="text-label text-[var(--ink-muted)]">
               Nothing waiting. New enquiries will show here.
