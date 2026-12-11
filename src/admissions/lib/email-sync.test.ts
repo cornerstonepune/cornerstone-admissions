@@ -42,14 +42,14 @@ it("does nothing until the mailbox is set up", async () => {
 });
 
 describe("isNoise", () => {
-  it("hides system senders, list mail and the school's own staff; a parent's mail stays", () => {
+  it("hides system senders and list mail; a parent's mail, and staff forwarding one, stay", () => {
     const person = { automated: false };
-    expect(isNoise(person, "priya@gmail.com", MAILBOX)).toBe(false);
-    expect(isNoise(person, "info@priyas-bakery.in", MAILBOX)).toBe(false);
-    expect(isNoise(person, "mail-noreply@google.com", MAILBOX)).toBe(true);
-    expect(isNoise(person, "no-reply@cal.com", MAILBOX)).toBe(true);
-    expect(isNoise(person, "newsletter@timesinternet.in", MAILBOX)).toBe(true);
-    expect(isNoise(person, "akanksha@cornerstoneschool.in", MAILBOX)).toBe(true);
-    expect(isNoise({ automated: true }, "aryan.fotedar@timesinternet.in", MAILBOX)).toBe(true);
+    expect(isNoise(person, "priya@gmail.com")).toBe(false);
+    expect(isNoise(person, "info@priyas-bakery.in")).toBe(false);
+    expect(isNoise(person, "news.reader@gmail.com")).toBe(false);
+    expect(isNoise(person, "akanksha@cornerstoneschool.in")).toBe(false);
+    expect(isNoise(person, "mail-noreply@google.com")).toBe(true);
+    expect(isNoise(person, "no-reply@cal.com")).toBe(true);
+    expect(isNoise({ automated: true }, "aryan.fotedar@timesinternet.in")).toBe(true);
   });
 });

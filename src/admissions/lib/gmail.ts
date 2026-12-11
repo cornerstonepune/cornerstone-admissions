@@ -6,6 +6,8 @@ import type { GmailMessage } from "./email-parse";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
+const UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
+const UPLOAD_OVER = 1_000_000; // characters of raw message; a plain reply stays on the JSON endpoint
 type Fetch = typeof fetch;
 
 export interface MailboxConfig extends ServiceAccount {
@@ -83,10 +85,29 @@ export class Gmail {
 
   /** Sends a raw RFC 822 message, in a Gmail thread when given. Lands in the mailbox's Sent. */
   send(raw: string, threadId?: string | null): Promise<GmailMessage> {
+    // with files the message is large: Google's upload endpoint takes the raw bytes (up to 35 MB), not JSON
+    if (raw.length > UPLOAD_OVER) return this.upload(raw, threadId);
     return this.call<GmailMessage>("POST", "/messages/send", {}, {
       raw: Buffer.from(raw, "utf8").toString("base64url"),
       ...(threadId ? { threadId } : {}),
     });
+  }
+
+  private async upload(raw: string, threadId?: string | null): Promise<GmailMessage> {
+    const boundary = `cs_up_${randomUUID().replace(/-/g, "")}`;
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(threadId ? { threadId } : {})}\r\n` +
+      `--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n${raw}\r\n--${boundary}--\r\n`;
+    const res = await this.fetchImpl(`${UPLOAD}/messages/send?uploadType=multipart`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.token}`, "content-type": `multipart/related; boundary=${boundary}` },
+      body,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Gmail POST upload/messages/send ${res.status}: ${text.slice(0, 200)}`);
+    }
+    return (await res.json()) as GmailMessage;
   }
 
   /** Takes UNREAD off in Gmail too, so admissions@ and the portal agree on what's been read. */

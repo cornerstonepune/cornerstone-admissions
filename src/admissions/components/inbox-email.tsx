@@ -374,7 +374,11 @@ export function EmailComposer({
   const tooBig = total > ATTACH_MAX;
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    setFiles((f) => [...f, ...Array.from(list)].slice(0, 5));
+    setFiles((f) => {
+      const all = [...f, ...Array.from(list)];
+      setError(all.length > 5 ? "Up to 5 files on one email: the first 5 are attached." : null);
+      return all.slice(0, 5);
+    });
   };
   const send = async (ev: FormEvent) => {
     ev.preventDefault();

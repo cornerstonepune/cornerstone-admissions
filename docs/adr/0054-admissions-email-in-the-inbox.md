@@ -49,5 +49,6 @@ system tags it, and each family page shows the whole history. Mock and self-crit
 - A family thread marks every switch between WhatsApp and email with a labelled line; email is a white card.
 - Not linked mail opens in one column with a slim "Not linked to a family" bar: best guess, search, New family, Not a parent.
 - Replies can carry up to 5 files, 4 MB together (the hosting limit on one request). Sent files get Gmail's ids.
-- Mail from system senders (no-reply), lists (List-Unsubscribe, List-Id, bulk) and the school's own domain is stored but
-  hidden, untagged and read, unless the address is a family's.
+- Mail from system senders (no-reply, mailer-daemon) and lists (List-Unsubscribe, List-Id, bulk) is stored but
+  hidden, untagged and read, unless the address is a family's. Staff mail stays visible (forwards, web forms).
+- Large sends (files) go through Gmail's upload endpoint.

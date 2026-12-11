@@ -18,13 +18,15 @@ export const FIRST_RUN_DAYS = 60;
 export const SEARCH = "-in:spam -in:trash -in:draft -category:promotions -category:social -category:updates -category:forums";
 /** Machine senders never reach the Inbox. */
 // Senders that are systems, not people: no-reply anywhere in the name, or a role box that only sends.
-const MACHINE =
-  /(^|[+._-])(no-?reply|do-?not-?reply)([+._-]|@)|^(mailer-daemon|postmaster|notifications?|notify|bounces?|newsletters?|news|marketing|updates?|alerts?|digest)([+._-]|@)/i;
+// (Newsletters are caught by their List-Id / Precedence headers, not by name.)
+const MACHINE = /(^|[+._-])(no-?reply|do-?not-?reply)([+._-]|@)|^(mailer-daemon|postmaster|bounces?)([+._-]|@)/i;
 
-/** Mail no family sent: a system sender, a list or bulk mailing, or the school's own staff. Stored, but hidden. */
-export function isNoise(e: Pick<ParsedEmail, "automated">, party: string, mailbox: string): boolean {
-  const domain = mailbox.split("@")[1];
-  return e.automated || MACHINE.test(party) || (domain !== undefined && party.endsWith(`@${domain}`));
+/**
+ * Mail no family sent: a system sender or a list/bulk mailing. Stored, but hidden. Mail from the school's own staff
+ * stays visible (a forwarded parent email, a website form): staff press "Not a parent" when it isn't one.
+ */
+export function isNoise(e: Pick<ParsedEmail, "automated">, party: string): boolean {
+  return e.automated || MACHINE.test(party);
 }
 
 export interface EmailRun {
@@ -193,7 +195,7 @@ export async function runEmailSync(
         if (who.direction === "in" && !fresh) row.read_at = now.toISOString();
         const contactId = await contactFor(db, account.id, who.party);
         // a family's own address always files; otherwise system, list and staff mail is kept out of the Inbox
-        const noise = !contactId && isNoise(e, who.party, cfg.mailbox);
+        const noise = !contactId && isNoise(e, who.party);
         const conversationId = contactId ? await conversationFor(db, account.id, account.owner, contactId) : null;
         const extra = noise ? { tags: [] as string[], read_at: row.read_at ?? now.toISOString(), hidden_at: now.toISOString() } : {};
         const { error } = await db
