@@ -22,6 +22,8 @@ looked like two products.
   `.b-gchip`, `.b-sec`. The shared `Table` component draws `table.grid list`, so every list gets the embossed look.
 - **The goal is measured:** every admissions page scores 12/12 on the console's UX probe at 1440 and 390 px on live,
   or is listed as an exception by its nature (page, principle, one-line reason).
+- **Framing: X-Frame-Options SAMEORIGIN and `frame-ancestors 'self'`** (were DENY/'none') so the probe can draw a
+  page at 390 px inside our own page. Other sites still cannot frame admissions.
 - Today's four cards become one lane table (Reply, Calls, Emails, Stuck), as the console's My day did.
 
 ## Consequences
