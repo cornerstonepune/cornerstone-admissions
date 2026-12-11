@@ -2,7 +2,8 @@
 
 import { GRADES, gradeLabel, splitDaycare } from "@/admissions/lib/grades";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openParentChat } from "@/admissions/lib/open-chat";
 import {
   ArrowRight,
   Baby,
@@ -42,6 +43,7 @@ type Choice = { id: string; label: string };
 interface LeadDetail {
   lead: {
     id: string;
+    contact_id: string;
     child_name: string | null;
     child_dob: string | null;
     grade: string | null;
@@ -379,9 +381,21 @@ function LeadPage({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const router = useRouter();
   const canEdit = useCan("send-messages"); // agent and up
   const canDelete = useCan("edit-settings"); // admin and up (ADR 0038)
   const conversations = useConversations(leadId);
+  const contactId = data?.lead.contact_id;
+  // The parent's own chat, opened or made now (nothing is sent), not the Inbox list.
+  const openChat = useCallback(async () => {
+    if (!contactId) return;
+    setOpening(true);
+    const r = await openParentChat(contactId);
+    setOpening(false);
+    if ("error" in r) toast.error(r.error);
+    else router.push(`/inbox?c=${r.conversationId}`);
+  }, [contactId, router]);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -541,10 +555,10 @@ function LeadPage({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-          <Link href={lead.deal.conversation_id ? `/inbox?c=${lead.deal.conversation_id}` : "/inbox"} className={action}>
+          <button type="button" onClick={openChat} disabled={opening} className={action}>
             <MessageCircle className="size-4" aria-hidden />
             WhatsApp
-          </Link>
+          </button>
           {canEdit || canDelete ? (
             <DropdownMenu>
               <DropdownMenuTrigger disabled={busy} aria-label="More actions" className={`ml-auto ${action} px-2`}>
