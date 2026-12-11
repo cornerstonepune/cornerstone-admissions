@@ -3,12 +3,12 @@
 -- The app only writes those grades now (src/admissions/lib/grades.ts); this cleans what was typed before, mirroring
 -- toGrade: "<grade> + Daycare" becomes that grade with daycare, Jr KG/LKG -> K1, Sr KG/UKG -> K2, Playgroup -> PG,
 -- 1 / G1 / Class 1 / Std 1 -> Grade 1 (to 5). A word it can't map is left as typed for a person to set.
-ALTER TABLE public.leads ADD COLUMN daycare boolean NOT NULL DEFAULT false;
+ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS daycare boolean NOT NULL DEFAULT false;
 COMMENT ON COLUMN public.leads.daycare IS 'The family also wants daycare; any grade can come with it (ADR 0051).';
 
 UPDATE public.leads
    SET daycare = true,
-       grade = nullif(trim(regexp_replace(grade, '\s*(\+|&|\mand\M|\mwith\M)\s*day\s*care\s*$', '', 'i')), '')
+       grade = nullif(btrim(regexp_replace(regexp_replace(grade, '\s*(\+|&|\mand\M|\mwith\M)\s*day\s*care\s*$', '', 'i'), '^\s+|\s+$', '', 'g')), '')
  WHERE grade ~* '(\+|&|\mand\M|\mwith\M)\s*day\s*care\s*$';
 
 UPDATE public.leads l
@@ -23,7 +23,7 @@ UPDATE public.leads l
              WHEN w IN ('k2', 'sr kg', 'senior kg', 'ukg') THEN 'K2'
              WHEN w ~ '^(grade|class|std|g)? ?[1-5]$' THEN 'Grade ' || right(w, 1)
            END AS school
-      FROM (SELECT id, lower(regexp_replace(regexp_replace(trim(grade), '[._-]+', ' ', 'g'), '\s+', ' ', 'g')) AS w
+      FROM (SELECT id, lower(regexp_replace(regexp_replace(regexp_replace(grade, '^\s+|\s+$', '', 'g'), '[._-]+', ' ', 'g'), '\s+', ' ', 'g')) AS w
               FROM public.leads WHERE grade IS NOT NULL) t
   ) m
  WHERE l.id = m.id AND m.school IS NOT NULL AND l.grade IS DISTINCT FROM m.school;
