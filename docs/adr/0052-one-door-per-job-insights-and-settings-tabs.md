@@ -1,4 +1,4 @@
-# ADR 0050 · One menu door per job: Insights and Settings, their pages as tabs
+# ADR 0052 · One menu door per job: Insights and Settings, their pages as tabs
 
 Date: 2026-12-11 · Status: accepted (Nimish, 11 Dec: "go")
 

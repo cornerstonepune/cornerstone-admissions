@@ -1,6 +1,6 @@
 "use client";
 
-// The tabs over a menu door's pages (ADR 0050, the console's /fees pattern): one rail door, the pages behind it as tabs
+// The tabs over a menu door's pages (ADR 0052, the console's /fees pattern): one rail door, the pages behind it as tabs
 // at the top. Settings = Admissions, Flows, Rules, Account. (Insights is one page, not tabs.)
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";

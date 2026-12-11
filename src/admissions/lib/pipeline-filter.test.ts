@@ -73,13 +73,13 @@ describe("filterBoard", () => {
     expect(ids({ stuckOnly: true })).toEqual(["a"]);
   });
 
-  it("time in stage keeps open leads at least that many days in their stage (ADR 0049)", () => {
+  it("time in stage keeps open leads at least that many days in their stage (ADR 0051)", () => {
     expect(ids({ minDays: 7 })).toEqual(["a", "c"]);
     expect(ids({ minDays: 14 })).toEqual(["c"]);
     expect(ids({ minDays: 30 })).toEqual(["c"]);
   });
 
-  it("with daycare keeps only leads that also want daycare (ADR 0049)", () => {
+  it("with daycare keeps only leads that also want daycare (ADR 0051)", () => {
     const d = [
       { id: "y", stage_id: "s1", contact: null, lead: lead({ grade: "PG", daycare: true }) },
       { id: "n", stage_id: "s1", contact: null, lead: lead({ grade: "PG" }) },
@@ -94,7 +94,7 @@ describe("filterBoard", () => {
 });
 
 describe("filterOptions", () => {
-  it("lists the campuses and sources present, once each (campuses in settings order); grades are the school's list, then any old word not on it (ADR 0049)", () => {
+  it("lists the campuses and sources present, once each (campuses in settings order); grades are the school's list, then any old word not on it (ADR 0051)", () => {
     expect(filterOptions(deals)).toEqual({
       campuses: ["Gurukul", "Neev"],
       grades: ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 10"],

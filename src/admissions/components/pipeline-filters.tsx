@@ -2,7 +2,7 @@
 
 // The board's filter bar: search, campus, grade and source, then the time-in-stage tags with their counts (Stuck past
 // its stage's limit, 7+ days, 2+ weeks, 1+ month), on the deals already loaded (filterBoard). The console's pattern:
-// the summary IS the filter tags (ADR 0048, ADR 0049).
+// the summary IS the filter tags (ADR 0048, ADR 0051).
 import { Search } from "lucide-react";
 import { AGE_TAGS, NO_FILTER, type BoardFilter } from "@/admissions/lib/pipeline";
 

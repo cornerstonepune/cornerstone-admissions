@@ -1,4 +1,4 @@
-# ADR 0049 · One fixed grade list; lead cards show only what fits, the rest behind (i)
+# ADR 0051 · One fixed grade list; lead cards show only what fits, the rest behind (i)
 
 Date: 2026-12-11 · Status: accepted (Nimish, live review of /pipelines)
 

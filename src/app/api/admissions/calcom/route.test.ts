@@ -213,7 +213,7 @@ describe("events", () => {
       const intakeCall = h.rpc.mock.calls.find((c) => c[0] === "intake_lead")!;
       expect(intakeCall[1]).toMatchObject({
         p_account_id: "acc-1",
-        // "Jr KG" as the family typed it is stored as the school's K1 (ADR 0049)
+        // "Jr KG" as the family typed it is stored as the school's K1 (ADR 0051)
         p_lead: { phone: "919876543210", parent: "Priya Sharma", child: "Aarav", grade: "K1", source_keys: ["website"], fill: false },
       });
       const books = h.rpc.mock.calls.filter((c) => c[0] === "calcom_book");

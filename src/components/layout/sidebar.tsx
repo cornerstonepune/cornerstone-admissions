@@ -28,7 +28,7 @@ export const MENU: readonly { group: string; doors: readonly Door[] }[] = [
       { href: "/notifications", label: "Notifications", icon: "notifications", counted: true, short: "Alerts" },
     ],
   },
-  // ADR 0050: one door per job; the pages behind a door are tabs at its top (SectionTabs)
+  // ADR 0052: one door per job; the pages behind a door are tabs at its top (SectionTabs)
   {
     group: "Oversight",
     doors: [{ href: "/dashboard", label: "Insights", icon: "dashboard", also: ["/report"] }],

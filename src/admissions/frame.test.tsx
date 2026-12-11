@@ -84,7 +84,7 @@ describe("the sidebar", () => {
     expect(link("Inbox").querySelector(".wide\\:sr-only")).toBeNull();
   });
 
-  // ADR 0050: one Settings door (Admissions, Flows, Rules, Account are tabs behind it), lit on each of those pages
+  // ADR 0052: one Settings door (Admissions, Flows, Rules, Account are tabs behind it), lit on each of those pages
   it("shows the Settings door to owners and admins only, lit on every settings page", async () => {
     await render(<Sidebar />);
     expect(link("Settings")).toBeDefined();

@@ -20,7 +20,7 @@ type Built = ReturnType<typeof buildReport> &
   ReturnType<typeof buildBreakdowns> & { leads: number; lost: number; dormant: number; from: Date; to: Date; period: Period };
 const pct = (x: number | null) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
-/** The report. `embedded`: a section of the Insights page (ADR 0050), under its own heading with the period switch. */
+/** The report. `embedded`: a section of the Insights page (ADR 0052), under its own heading with the period switch. */
 export function ReportScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { accountId } = useAuth();
   const [period, setPeriod] = useState<Period>("year");

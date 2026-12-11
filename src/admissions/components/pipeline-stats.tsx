@@ -1,7 +1,7 @@
 "use client";
 
 // The numbers above the Admissions board (ADR 0038), in place of upstream's deal values: one slim line, each number's
-// yardstick on hover. Stuck and time in stage are filter tags on the filter bar (ADR 0049), not a number here.
+// yardstick on hover. Stuck and time in stage are filter tags on the filter bar (ADR 0051), not a number here.
 import type { PipelineStats as Stats } from "@/admissions/lib/pipeline";
 
 const vs = (now: number, before: number, period: string) =>

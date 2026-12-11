@@ -281,7 +281,7 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
         ) : null}
       </section>
 
-      {/* ADR 0050: one Insights page; the period view (funnel, trend, source, grade, campus, stage days, lost) follows */}
+      {/* ADR 0052: one Insights page; the period view (funnel, trend, source, grade, campus, stage days, lost) follows */}
       <ReportScreen embedded />
 
       <Section title="Counsellors, last 7 days" meta="calls logged and stage moves · least first" take={d.teamTake}>

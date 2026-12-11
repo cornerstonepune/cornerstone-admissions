@@ -25,7 +25,7 @@ export interface LeadSummary {
   imported_at: string | null;
   campus: { label: string; sort_order: number } | null;
   source: { label: string } | null;
-  /** The family also wants daycare (migration 131, ADR 0049). */
+  /** The family also wants daycare (migration 131, ADR 0051). */
   daycare?: boolean;
 }
 
@@ -139,7 +139,7 @@ export function parseLeadFields(raw: unknown): { ok: true; edit: LeadEdit } | { 
     const v = value?.trim() || null;
     const text = Object.hasOwn(TEXT_FIELDS, key) ? TEXT_FIELDS[key] : undefined;
     if (key === "grade") {
-      // a pick from the school's list (ADR 0049); an old word is read through toGrade
+      // a pick from the school's list (ADR 0051); an old word is read through toGrade
       if (v && !toGrade(v)) return { ok: false, error: `Pick a grade: ${GRADES.join(", ")}` };
       edit.lead.grade = toGrade(v);
     } else if (text) {
@@ -332,7 +332,7 @@ export function filterOptions(deals: readonly FilterableDeal[]): { campuses: str
   const campusOrder = new Map(leads.flatMap((l) => (l.campus ? [[l.campus.label, l.campus.sort_order] as const] : [])));
   return {
     campuses: [...campusOrder.keys()].sort((a, b) => campusOrder.get(a)! - campusOrder.get(b)!),
-    // the school's fixed list (ADR 0049), then any old typed value nobody has mapped yet
+    // the school's fixed list (ADR 0051), then any old typed value nobody has mapped yet
     grades: [...GRADES, ...uniq(leads.map((l) => l.grade)).filter((g) => !toGrade(g))],
     sources: uniq(leads.map((l) => l.source?.label)),
   };
