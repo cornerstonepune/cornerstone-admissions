@@ -15,6 +15,7 @@ const tablesWithoutDomainData = new Set([
   "member_presence",
   "pending_message_statuses",
   "push_subscriptions", // a device's alert address (ADR 0051), like member_presence: nothing to keep
+  "console_handovers", // ADR 0055: exists only beside an admitted lead of the same account, and leads are checked
 ]);
 
 function accountScopedTables(): Set<string> {

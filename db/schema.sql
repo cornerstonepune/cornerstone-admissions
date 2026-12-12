@@ -571,6 +571,28 @@ END $$;
 
 
 --
+-- Name: check_console_handover(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_console_handover() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.leads l WHERE l.id = NEW.lead_id AND l.account_id = NEW.account_id AND l.admitted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Only an admitted lead of this account is handed to the console' USING ERRCODE = '23514';
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'sent' AND NEW.form IS DISTINCT FROM OLD.form THEN
+    RAISE EXCEPTION 'This child is already in the console: change it there' USING ERRCODE = '23514';
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: check_email_message_refs(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3562,6 +3584,29 @@ COMMENT ON COLUMN public.broadcasts.delivery_locked_at IS 'Set while a server-si
 
 
 --
+-- Name: console_handovers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.console_handovers (
+    lead_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    form jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    tries integer DEFAULT 0 NOT NULL,
+    last_error text,
+    result jsonb,
+    requested_by uuid,
+    requested_by_email text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    CONSTRAINT console_handovers_sent_has_time CHECK (((status = 'sent'::text) = (sent_at IS NOT NULL))),
+    CONSTRAINT console_handovers_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'refused'::text]))),
+    CONSTRAINT console_handovers_tries_check CHECK ((tries >= 0))
+);
+
+
+--
 -- Name: contact_custom_values; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4385,6 +4430,14 @@ ALTER TABLE ONLY public.broadcasts
 
 
 --
+-- Name: console_handovers console_handovers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.console_handovers
+    ADD CONSTRAINT console_handovers_pkey PRIMARY KEY (lead_id);
+
+
+--
 -- Name: contact_custom_values contact_custom_values_contact_id_custom_field_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4791,6 +4844,13 @@ CREATE INDEX api_keys_account_id_idx ON public.api_keys USING btree (account_id)
 --
 
 CREATE INDEX api_keys_key_hash_idx ON public.api_keys USING btree (key_hash);
+
+
+--
+-- Name: console_handovers_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX console_handovers_pending_idx ON public.console_handovers USING btree (updated_at) WHERE (status = 'pending'::text);
 
 
 --
@@ -5473,6 +5533,13 @@ CREATE TRIGGER broadcast_recipients_aggregate AFTER INSERT OR DELETE OR UPDATE O
 
 
 --
+-- Name: console_handovers console_handovers_check; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER console_handovers_check BEFORE INSERT OR UPDATE ON public.console_handovers FOR EACH ROW EXECUTE FUNCTION public.check_console_handover();
+
+
+--
 -- Name: conversations conversations_stamp_closed_at; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -5987,6 +6054,30 @@ ALTER TABLE ONLY public.broadcasts
 
 ALTER TABLE ONLY public.broadcasts
     ADD CONSTRAINT broadcasts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: console_handovers console_handovers_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.console_handovers
+    ADD CONSTRAINT console_handovers_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: console_handovers console_handovers_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.console_handovers
+    ADD CONSTRAINT console_handovers_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
+
+
+--
+-- Name: console_handovers console_handovers_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.console_handovers
+    ADD CONSTRAINT console_handovers_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
@@ -7077,6 +7168,19 @@ CREATE POLICY broadcasts_select ON public.broadcasts FOR SELECT USING (public.is
 --
 
 CREATE POLICY broadcasts_update ON public.broadcasts FOR UPDATE USING (public.is_account_member(account_id, 'agent'::public.account_role_enum));
+
+
+--
+-- Name: console_handovers; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.console_handovers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: console_handovers console_handovers_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY console_handovers_select ON public.console_handovers FOR SELECT TO authenticated USING (public.is_account_member(account_id));
 
 
 --
