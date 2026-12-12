@@ -22,6 +22,11 @@ name, and every lead has one parent: the lead alone is not enough to make a cons
   lead id, so a retry is always safe. 200 = in the console (its ids and doubt reasons are kept); 422 = the console
   refused the form, its reason is shown and staff correct and resend; anything else stays pending and the 5-minute cron
   retries it (up to 50 tries).
+- **One account.** `CONSOLE_ACCOUNT_ID` names the one portal account whose admissions are the school's; other accounts
+  are refused (403) and the cron sends only that account's rows. The console's answer `already` (it had this lead from
+  an earlier send) is shown: changes since then are made in the console.
+- The console never adds a parent to a family it already has (console ADR 0219 item 3a): such a parent is listed for its
+  office as "parent to confirm".
 - The console decides family, siblings and duplicates by its own rules; doubts go on its office's exceptions list.
   Nothing is sent to a parent and no money is written.
 
@@ -31,5 +36,5 @@ one URL, one header and one JSON body. Nothing is imported or copied from the co
 
 ## Consequences
 - Live needs migration 134, and in Vercel: `CONSOLE_ENGINE_URL`, `CONSOLE_ADMISSIONS_KEY` (same value as the console's
-  `ADMISSIONS_KEY`). Without them the form saves and waits ("Sending").
+  `ADMISSIONS_KEY`), `CONSOLE_ACCOUNT_ID`. Without them the form saves and waits ("Sending").
 - Tests: src/admissions/lib/admit-form.test.ts, console-handover.test.ts, the route test, tests/db/console-handovers.test.ts.

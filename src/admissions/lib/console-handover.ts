@@ -22,17 +22,19 @@ export interface HandoverRow {
 export interface ConsoleConfig {
   url: string; // the console engine's base URL
   key: string;
+  account: string; // the one portal account whose admissions are the school's (the console has one school)
 }
 
 /** Null when not set up: nothing is sent and the row stays pending, as the calendar sync does without its key. */
 export function consoleConfig(env: NodeJS.ProcessEnv = process.env): ConsoleConfig | null {
   const url = env.CONSOLE_ENGINE_URL?.trim().replace(/\/+$/, "");
   const key = env.CONSOLE_ADMISSIONS_KEY?.trim();
-  return url && key ? { url, key } : null;
+  const account = env.CONSOLE_ACCOUNT_ID?.trim();
+  return url && key && account ? { url, key, account } : null;
 }
 
 export type Outcome =
-  | { status: "sent"; result: { family: string; child: string | null; made: boolean; exceptions: string[] } }
+  | { status: "sent"; result: { family: string; child: string | null; made: boolean; exceptions: string[]; already: boolean } }
   | { status: "refused"; error: string }
   | { status: "pending"; error: string };
 
@@ -55,6 +57,8 @@ export async function sendToConsole(row: HandoverRow, cfg: ConsoleConfig, fetchI
           child: typeof body.child === "string" ? body.child : null,
           made: body.made === true,
           exceptions: Array.isArray(body.exceptions) ? body.exceptions.map(String) : [],
+          // the console had this lead already: what it holds is the first form it took, not necessarily this one
+          already: body.already === true,
         },
       };
     }
@@ -93,6 +97,7 @@ export async function runConsoleHandovers(fetchImpl: Fetch = fetch, cfg = consol
       .from("console_handovers")
       .select("lead_id, form, status, tries, requested_by_email")
       .eq("status", "pending")
+      .eq("account_id", cfg.account)
       .lt("tries", MAX_TRIES)
       .order("updated_at")
       .limit(BATCH);

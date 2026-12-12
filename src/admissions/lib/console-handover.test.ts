@@ -17,19 +17,22 @@ const row: HandoverRow = {
     parents: [{ first: "Mira", last: "Shah", phone: "9876543210", email: "", relation: "Mother" }],
   },
 };
-const cfg = { url: "https://engine.example", key: "k-123" };
+const cfg = { url: "https://engine.example", key: "k-123", account: "a1" };
 const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
 describe("the console handover", () => {
-  it("is off until both the console's address and key are set", () => {
-    expect(consoleConfig({ CONSOLE_ENGINE_URL: "https://e/" } as NodeJS.ProcessEnv)).toBeNull();
-    expect(consoleConfig({ CONSOLE_ENGINE_URL: "https://e/", CONSOLE_ADMISSIONS_KEY: "k" } as NodeJS.ProcessEnv)).toEqual({ url: "https://e", key: "k" });
+  it("is off until the console's address, key and the school's account are all set", () => {
+    expect(consoleConfig({ CONSOLE_ENGINE_URL: "https://e/" } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    expect(consoleConfig({ CONSOLE_ENGINE_URL: "https://e/", CONSOLE_ADMISSIONS_KEY: "k" } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    expect(
+      consoleConfig({ CONSOLE_ENGINE_URL: "https://e/", CONSOLE_ADMISSIONS_KEY: "k", CONSOLE_ACCOUNT_ID: "a1" } as unknown as NodeJS.ProcessEnv),
+    ).toEqual({ url: "https://e", key: "k", account: "a1" });
   });
 
   it("posts the form once to the console's one route with its own key", async () => {
     const f = answer(200, { family: "f1", child: "c1", made: true, exceptions: [], already: false });
     const out = await sendToConsole(row, cfg, f as unknown as typeof fetch);
-    expect(out).toEqual({ status: "sent", result: { family: "f1", child: "c1", made: true, exceptions: [] } });
+    expect(out).toEqual({ status: "sent", result: { family: "f1", child: "c1", made: true, exceptions: [], already: false } });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://engine.example/admissions/admit");
     expect((init.headers as Record<string, string>)["x-admissions-key"]).toBe("k-123");

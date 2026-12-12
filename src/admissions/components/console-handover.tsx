@@ -16,7 +16,7 @@ interface Handover {
   status: "pending" | "sent" | "refused";
   tries: number;
   last_error: string | null;
-  result: { made: boolean; exceptions: string[] } | null;
+  result: { made: boolean; exceptions: string[]; already?: boolean } | null;
   form: AdmitForm;
   sent_at: string | null;
 }
@@ -27,6 +27,7 @@ const REASON: Record<string, string> = {
   name_matches_two: "two children in the console have this name",
   no_campus: "no campus offers next year's grade",
   top_grade: "next year's grade is beyond the top grade",
+  parent_to_confirm: "a parent named here is not yet on that family's record",
 };
 
 type LeadForPrefill = Parameters<typeof prefill>[0];
@@ -92,7 +93,11 @@ export function ConsoleHandover({ leadId, lead, canEdit }: { leadId: string; lea
       </div>
       {sent ? (
         <p className="m-0 text-label">
-          {handover.result?.made ? "Made in the console" : "Matched to a child already in the console"}
+          {handover.result?.already
+            ? "The console already had this child from an earlier send; any change since must be made in the console"
+            : handover.result?.made
+              ? "Made in the console"
+              : "Matched to a child already in the console"}
           {handover.result?.exceptions.length
             ? `. The office will check: ${handover.result.exceptions.map((r) => REASON[r] ?? r).join("; ")}.`
             : ". The family can sign in to the parent console."}

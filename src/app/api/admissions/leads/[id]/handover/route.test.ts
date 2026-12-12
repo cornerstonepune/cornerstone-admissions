@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   existing: null as null | { status: string },
   upserts: [] as Record<string, unknown>[],
   send: vi.fn(),
+  account: "22222222-2222-4222-8222-222222222222",
 }));
 
 vi.mock("@/lib/auth/account", () => ({
@@ -25,15 +26,31 @@ vi.mock("@/lib/auth/account", () => ({
 vi.mock("@/lib/automations/admin-client", () => ({
   supabaseAdmin: () => ({
     from: () => ({
-      select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: h.existing }), single: async () => ({ data: { status: "sent" } }) }),
+      // an update skips a sent row; an insert over an existing lead is a unique violation
+      update: (row: Record<string, unknown>) => ({
+        eq: () => ({
+          neq: () => ({
+            select: async () => {
+              if (h.existing && h.existing.status !== "sent") {
+                h.upserts.push(row);
+                return { data: [{ lead_id: LEAD }], error: null };
+              }
+              return { data: [], error: null };
+            },
+          }),
+        }),
       }),
-      upsert: async (row: Record<string, unknown>) => (h.upserts.push(row), { error: null }),
+      insert: async (row: Record<string, unknown>) => {
+        if (h.existing) return { error: { code: "23505", message: "duplicate" } };
+        h.upserts.push(row);
+        return { error: null };
+      },
+      select: () => ({ eq: () => ({ single: async () => ({ data: { status: "sent" } }) }) }),
     }),
   }),
 }));
 vi.mock("@/admissions/lib/console-handover", () => ({
-  consoleConfig: () => ({ url: "https://e", key: "k" }),
+  consoleConfig: () => ({ url: "https://e", key: "k", account: h.account }),
   sendToConsole: h.send,
   record: async () => {},
 }));
@@ -84,6 +101,13 @@ describe("POST /api/admissions/leads/[id]/handover", () => {
     h.existing = { status: "sent" };
     expect((await post({ form })).status).toBe(409);
     expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account whose admissions are not the school's", async () => {
+    h.account = "33333333-3333-4333-8333-333333333333";
+    expect((await post({ form })).status).toBe(403);
+    expect(h.upserts).toHaveLength(0);
+    h.account = ACC;
   });
 
   it("stores the form as pending with who asked, then sends it at once", async () => {

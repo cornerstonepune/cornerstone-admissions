@@ -43,20 +43,25 @@ export async function POST(request: Request, context: Ctx) {
     if (!lead || lead.account_id !== accountId) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     if (!lead.admitted_at) return NextResponse.json({ error: "Move the lead to Admitted first." }, { status: 409 });
 
-    const db = supabaseAdmin();
-    const { data: existing } = await db.from("console_handovers").select("status").eq("lead_id", id).maybeSingle();
-    if (existing?.status === "sent") {
-      return NextResponse.json({ error: "This child is already in the console: change details there." }, { status: 409 });
+    const cfg = consoleConfig();
+    if (cfg && cfg.account !== accountId) {
+      return NextResponse.json({ error: "This account's admissions do not go to the school console." }, { status: 403 });
     }
+    const db = supabaseAdmin();
     const { data: me } = await supabase.auth.getUser();
     const row: HandoverRow = { lead_id: id, form: parsed.form, status: "pending", tries: 0, requested_by_email: me.user?.email ?? null };
-    const saved = await db.from("console_handovers").upsert(
-      { ...row, account_id: accountId, last_error: null, result: null, requested_by: userId },
-      { onConflict: "lead_id" },
-    );
-    if (saved.error) return NextResponse.json({ error: saved.error.message }, { status: 500 });
+    const fields = { form: row.form, status: "pending", tries: 0, last_error: null, result: null, requested_by: userId, requested_by_email: row.requested_by_email };
+    // never over a sent one: the update skips it, and a second insert for the lead is a unique violation
+    const updated = await db.from("console_handovers").update(fields).eq("lead_id", id).neq("status", "sent").select("lead_id");
+    if (updated.error) return NextResponse.json({ error: updated.error.message }, { status: 500 });
+    if (!updated.data?.length) {
+      const inserted = await db.from("console_handovers").insert({ ...fields, lead_id: id, account_id: accountId });
+      if (inserted.error?.code === "23505") {
+        return NextResponse.json({ error: "This child is already in the console: change details there." }, { status: 409 });
+      }
+      if (inserted.error) return NextResponse.json({ error: inserted.error.message }, { status: 500 });
+    }
 
-    const cfg = consoleConfig();
     if (cfg) await record(db, row, await sendToConsole(row, cfg));
     const { data } = await db.from("console_handovers").select(COLUMNS).eq("lead_id", id).single();
     return NextResponse.json({ handover: data });

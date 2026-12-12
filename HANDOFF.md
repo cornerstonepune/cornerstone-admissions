@@ -17,7 +17,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 ## Live needs (in order, with Nimish's OK)
 1. Console: repository secret ADMISSIONS_KEY + deploy engine (after PR 1565 merges).
 2. Admissions: migration 134 on the hosted DB (hand-applied, record in schema_migrations).
-3. Vercel (cornerstone-admissions): CONSOLE_ENGINE_URL, CONSOLE_ADMISSIONS_KEY; then the manual deploy.
+3. Vercel (cornerstone-admissions): CONSOLE_ENGINE_URL, CONSOLE_ADMISSIONS_KEY, CONSOLE_ACCOUNT_ID; then the manual deploy.
 4. One test admission end to end (a made-up family), then delete it in the console.
 
 ## Open
