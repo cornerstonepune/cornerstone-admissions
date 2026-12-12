@@ -8,6 +8,7 @@ import { ChevronDown, Link2, Mail, MessageCircle, Paperclip, Plus, Send, X } fro
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_TAGS } from "@/admissions/lib/email-tags";
 import { shortWhen } from "@/admissions/lib/short-when";
+import { Count } from "./parts";
 
 export interface EmailRow {
   id: string;
@@ -197,7 +198,7 @@ export function ChannelTags({
 }) {
   const tag = (c: Channel, label: ReactNode, n: number) => (
     <button type="button" aria-pressed={value === c} onClick={() => onChange(c)} className="max-sm:flex-1 max-sm:justify-center max-sm:px-[var(--space-1)]">
-      {label} <b>{n}</b>
+      {label} <Count n={n} />
     </button>
   );
   return (

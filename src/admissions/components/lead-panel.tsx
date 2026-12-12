@@ -28,7 +28,7 @@ import {
 import { MEETING_KINDS, type MeetingKind } from "@/admissions/lib/meetings";
 import { istDay } from "@/admissions/lib/conversation-extract";
 import { useFamilyComms, type TimelineEntry } from "./family-comms";
-import { KeyValue, KindTile, StatusChip, Stepper, Timeline, stageColour, type Tone } from "./parts";
+import { Count, KeyValue, KindTile, StatusChip, Stepper, Timeline, stageColour, type Tone } from "./parts";
 import {
   Composer,
   ConversationBody,
@@ -743,7 +743,7 @@ function LeadPage({
                 <nav className="b-seg" aria-label="Show on the timeline">
                   {(["all", "whatsapp", "email", "other"] as const).map((c) => (
                     <button key={c} type="button" aria-pressed={show === c} onClick={() => setShow(c)}>
-                      {label[c]} <b>{count(c)}</b>
+                      {label[c]} <Count n={count(c)} />
                     </button>
                   ))}
                 </nav>

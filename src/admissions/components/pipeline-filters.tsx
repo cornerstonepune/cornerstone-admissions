@@ -5,6 +5,7 @@
 // the summary IS the filter tags (ADR 0048, ADR 0053).
 import { Search } from "lucide-react";
 import { AGE_TAGS, NO_FILTER, type BoardFilter } from "@/admissions/lib/pipeline";
+import { Count } from "./parts";
 
 const control =
   "h-9 rounded-[var(--radius-control)] border border-input bg-background px-[var(--space-1)] text-label font-normal text-foreground";
@@ -68,7 +69,7 @@ export function PipelineFilters({
       <Pick label="Source" value={f.source} options={options.sources} onChange={(v) => set("source", v)} />
       <div className="b-seg" role="group" aria-label="Time in stage">
         <button type="button" aria-pressed={!f.stuckOnly && !f.minDays} onClick={() => onChange({ ...f, stuckOnly: false, minDays: 0 })}>
-          All <b>{counts.all}</b>
+          All <Count n={counts.all} />
         </button>
         <button
           type="button"
@@ -76,7 +77,7 @@ export function PipelineFilters({
           title="Past the days set for its stage in Settings"
           onClick={() => onChange({ ...f, stuckOnly: !f.stuckOnly, minDays: 0 })}
         >
-          Stuck <b>{counts.stuck}</b>
+          Stuck <Count n={counts.stuck} tone="wait" />
         </button>
         {AGE_TAGS.map((a) => (
           <button
@@ -86,13 +87,13 @@ export function PipelineFilters({
             title={`Open leads ${a.days} days or more in their stage`}
             onClick={() => onChange({ ...f, stuckOnly: false, minDays: f.minDays === a.days ? 0 : a.days })}
           >
-            {a.words} <b>{counts.byDays[a.days] ?? 0}</b>
+            {a.words} <Count n={counts.byDays[a.days] ?? 0} tone={a.tone} />
           </button>
         ))}
       </div>
       <div className="b-seg" role="group" aria-label="Daycare">
         <button type="button" aria-pressed={f.daycare} title="Families who also want daycare" onClick={() => set("daycare", !f.daycare)}>
-          With daycare <b>{counts.daycare}</b>
+          With daycare <Count n={counts.daycare} />
         </button>
       </div>
       <span className="flex items-center gap-[var(--space-1)] text-caption text-muted-foreground" aria-live="polite">

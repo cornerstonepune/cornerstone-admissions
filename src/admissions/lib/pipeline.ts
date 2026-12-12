@@ -319,9 +319,9 @@ export function filterBoard<T extends FilterableDeal>(
 
 /** The time-in-stage tags (Nimish, 11 Dec): open leads at least 7 days, 2 weeks or a month in their stage. */
 export const AGE_TAGS = [
-  { days: 7, words: "7+ days" },
-  { days: 14, words: "2+ weeks" },
-  { days: 30, words: "1+ month" },
+  { days: 7, words: "7+ days", tone: "wait" },
+  { days: 14, words: "2+ weeks", tone: "late" },
+  { days: 30, words: "1+ month", tone: "late" },
 ] as const;
 
 /** The campus, grade and source choices present on the board (campuses in their settings order). */

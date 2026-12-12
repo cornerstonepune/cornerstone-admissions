@@ -15,6 +15,15 @@ const TONE: Record<Tone, { cls: string; icon: LucideIcon }> = {
 };
 
 /** A state: its icon, its words and its tone. */
+/** A filter tag's count as its own chip (blocks.css .b-seg > b): never reads as part of the label. Tone grades it; 0 is quiet. */
+export function Count({ n, tone }: { n: number; tone?: "wait" | "late" }) {
+  return (
+    <b data-tone={n > 0 ? tone : undefined} data-zero={n === 0 ? "" : undefined}>
+      {n}
+    </b>
+  );
+}
+
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
   const { cls, icon: Icon } = TONE[tone];
   return (
