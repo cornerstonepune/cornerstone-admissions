@@ -28,6 +28,7 @@ import {
 import { MEETING_KINDS, type MeetingKind } from "@/admissions/lib/meetings";
 import { istDay } from "@/admissions/lib/conversation-extract";
 import { useFamilyComms, type TimelineEntry } from "./family-comms";
+import { ConsoleHandover } from "./console-handover";
 import { Count, KeyValue, KindTile, StatusChip, Stepper, Timeline, stageColour, type Tone } from "./parts";
 import {
   Composer,
@@ -632,6 +633,8 @@ function LeadPage({
           onCancel={() => setAskLost(false)}
         />
       ) : null}
+
+      {lead.admitted_at ? <ConsoleHandover leadId={leadId} lead={{ ...lead, daycare: !!lead.daycare }} canEdit={canEdit} /> : null}
 
       <Stepper
         label="Stages"

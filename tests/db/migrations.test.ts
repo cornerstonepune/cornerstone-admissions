@@ -13,11 +13,11 @@ describe("migrations (G0.1)", () => {
   });
 
   // ADR 0039 adds a seventh, lead_conversations; ADR 0051 an eighth, push_subscriptions (phone alerts);
-  // ADR 0054 a ninth, email_messages.
-  it("keeps upstream's 37 tables and adds exactly 9", async () => {
+  // ADR 0054 a ninth, email_messages; ADR 0055 a tenth, console_handovers.
+  it("keeps upstream's 37 tables and adds exactly 10", async () => {
     const [{ n }] = await sql`
       select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`;
-    expect(n).toBe(46);
+    expect(n).toBe(47);
   });
 
   it("numbers our migrations from 100", async () => {
