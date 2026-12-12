@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "./link";
 import { LeadPanel } from "./lead-panel";
 import { PageHead } from "./page-head";
-import { GradeChip, StatusChip, type Tone } from "./parts";
+import { Count, GradeChip, StatusChip, type Tone } from "./parts";
 import { Bars, CARD, Section, Skeleton, Tiles } from "./charts";
 import { buildDashboard, dashboardWindow, type AttentionRow, type Dashboard, type DashInput } from "@/admissions/lib/dashboard";
 import { familyOf } from "@/admissions/lib/today";
@@ -221,7 +221,7 @@ function Loaded({ d, onOpen }: { d: Dashboard; onOpen: (leadId: string) => void 
           <div className="b-seg" role="group" aria-label="Show">
             {FILTERS.filter((f) => f.id === "all" || count(f.id) > 0).map((f) => (
               <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.words} <b>{count(f.id)}</b>
+                {f.words} <Count n={count(f.id)} />
               </button>
             ))}
           </div>

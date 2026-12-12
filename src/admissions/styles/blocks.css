@@ -49,7 +49,17 @@
     border: 0; border-radius: var(--radius-small); background: transparent; color: var(--ink-muted); font: inherit;
     font-size: var(--text-secondary); white-space: nowrap; text-decoration: none; cursor: pointer;
   }
-  .b-seg > :is(a, button) > b { font-family: var(--font-num); font-weight: 500; color: var(--ink-faint); }
+  /* The count is its own chip, so "7+ days 10" never reads as one phrase (Nimish, 12 Dec). data-tone grades it
+     amber (wait) / red (late) for time-in-stage tags; a zero is quiet. */
+  .b-seg > :is(a, button) > b {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; padding: 0 var(--space-1);
+    border-radius: var(--radius-small); background: var(--state-quiet-bg); color: var(--ink);
+    font-family: var(--font-num); font-size: var(--text-caption); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums;
+  }
+  .b-seg > :is(a, button) > b[data-tone="wait"] { background: var(--state-wait-bg); color: var(--state-wait); }
+  .b-seg > :is(a, button) > b[data-tone="late"] { background: var(--state-late-bg); color: var(--state-late); }
+  .b-seg > :is(a, button) > b[data-zero] { background: transparent; color: var(--ink-faint); font-weight: 500; }
+  .b-seg > :is([aria-current], [aria-pressed="true"]) > b:not([data-tone]) { background: var(--action); color: var(--action-ink); }
   .b-seg > :is(a, button):hover { color: var(--ink); }
   .b-seg > :is([aria-current], [aria-pressed="true"]) { background: var(--action-soft); color: var(--action-soft-ink); box-shadow: var(--shadow-card); font-weight: 600; }
   .b-seg > :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
