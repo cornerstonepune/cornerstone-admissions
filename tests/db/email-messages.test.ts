@@ -116,6 +116,24 @@ describe("email_messages", () => {
       expect((await t`select email from contacts where id = ${parent}`)[0].email).toBe("kept@example.com");
     }));
 
+  it("link_email_sender saves a second parent's address as email2, and never replaces either one (migration 135)", () =>
+    tx(async (t) => {
+      const a = await account(t);
+      const parent = await contact(t, a);
+      await t`update contacts set email = 'priya@example.com' where id = ${parent}`;
+      await mail(t, a.accountId, "rohan@example.com");
+      await mail(t, a.accountId, "third@example.com");
+      await actAs(t, await member(t, a.accountId, "agent"));
+      await t`select public.link_email_sender('Rohan@Example.com', ${parent})`;
+      await t`select public.link_email_sender('third@example.com', ${parent})`;
+      await t`select public.link_email_sender('priya@example.com', ${parent})`;
+      await actAsSuperuser(t);
+      const [c] = await t`select email, email2 from contacts where id = ${parent}`;
+      expect(c).toEqual({ email: "priya@example.com", email2: "rohan@example.com" });
+      const filed = await t`select party_email from email_messages where contact_id = ${parent} order by party_email`;
+      expect(filed.map((f) => f.party_email)).toEqual(["rohan@example.com", "third@example.com"]);
+    }));
+
   it("link_email_sender refuses a viewer and another account's family", () =>
     tx(async (t) => {
       const a = await account(t);

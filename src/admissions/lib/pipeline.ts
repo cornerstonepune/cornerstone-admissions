@@ -119,7 +119,7 @@ export async function deleteLead(supabase: SupabaseClient, leadId: string): Prom
 export interface LeadEdit {
   lead: Partial<Record<"child_name" | "child_dob" | "grade" | "campus_id" | "area" | "source_id", string | null>> & { daycare?: boolean };
   deal: Partial<Record<"notes", string | null>>;
-  contact: Partial<Record<"name" | "phone" | "email", string | null>>;
+  contact: Partial<Record<"name" | "phone" | "email" | "email2", string | null>>;
 }
 
 const TEXT_FIELDS: Record<string, { to: keyof LeadEdit; column: string; max: number; label: string }> = {
@@ -159,9 +159,10 @@ export function parseLeadFields(raw: unknown): { ok: true; edit: LeadEdit } | { 
       const digits = phoneDigits(v);
       if (!digits) return { ok: false, error: "Enter a 10-digit mobile number" };
       edit.contact.phone = digits;
-    } else if (key === "email") {
-      if (v && !isEmail(v)) return { ok: false, error: "Enter a valid email address" };
-      edit.contact.email = v?.toLowerCase() ?? null;
+    } else if (key === "email" || key === "email2") {
+      // email2 = the second parent's (migration 135)
+      if (v && (!isEmail(v) || v.length > 254)) return { ok: false, error: "Enter a valid email address" };
+      edit.contact[key] = v?.toLowerCase() ?? null;
     } else return { ok: false, error: `Unknown field: ${key}` };
   }
   return { ok: true, edit };

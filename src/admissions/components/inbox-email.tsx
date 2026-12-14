@@ -411,6 +411,7 @@ export function EmailComposer({
   conversationId,
   replyTo,
   toLabel,
+  recipients,
   needsAddress = false,
   needsSubject,
   onSent,
@@ -419,6 +420,8 @@ export function EmailComposer({
   conversationId: string | null;
   replyTo: EmailRow | null;
   toLabel: string;
+  /** a family's addresses (both parents'): each shown and removable; the ones left are sent as `to` */
+  recipients?: string[];
   /** the family has no email yet: ask for it (the server saves it to the family once sent) */
   needsAddress?: boolean;
   needsSubject: boolean;
@@ -428,6 +431,8 @@ export function EmailComposer({
   const [text, setText] = useState("");
   const [subject, setSubject] = useState("");
   const [address, setAddress] = useState("");
+  const [dropped, setDropped] = useState<string[]>([]);
+  const picked = (recipients ?? []).filter((r) => !dropped.includes(r));
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -453,6 +458,7 @@ export function EmailComposer({
       if (replyTo) form.set("reply_to_id", replyTo.id);
       if (needsSubject && !replyTo) form.set("subject", subject);
       if (needsAddress) form.set("to", address);
+      else for (const r of picked) form.append("to", r);
       for (const f of files) form.append("files", f, f.name);
       const res = await fetch("/api/admissions/email/send", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as { email?: EmailRow; error?: string };
@@ -493,11 +499,48 @@ export function EmailComposer({
           className="h-[var(--tap)] rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body"
         />
       ) : (
-        <p className="m-0 flex min-w-0 items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
-          <span className="min-w-0 truncate">
-            To <b className="font-semibold text-[var(--ink)]">{toLabel}</b>
-            {subjectLine ? <> · {subjectLine}</> : null}
-          </span>
+        <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-[var(--space-1)] gap-y-0.5 text-meta text-[var(--ink-muted)]">
+          {recipients && recipients.length > 1 ? (
+            <>
+              <span>To</span>
+              {recipients.map((r) =>
+                dropped.includes(r) ? (
+                  <button
+                    key={r}
+                    type="button"
+                    className="whitespace-nowrap text-[var(--action)]"
+                    onClick={() => setDropped((d) => d.filter((x) => x !== r))}
+                    title="Add back to this email"
+                  >
+                    + {r}
+                  </button>
+                ) : (
+                  <span
+                    key={r}
+                    className="inline-flex max-w-full items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-card px-[var(--space-1)] font-semibold text-[var(--ink)]"
+                  >
+                    <span className="min-w-0 truncate">{r}</span>
+                    {picked.length > 1 ? (
+                      <button
+                        type="button"
+                        aria-label={`Leave ${r} off this email`}
+                        className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        onClick={() => setDropped((d) => [...d, r])}
+                      >
+                        <X aria-hidden className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </span>
+                ),
+              )}
+              {subjectLine ? <span className="min-w-0 truncate">· {subjectLine}</span> : null}
+            </>
+          ) : (
+            <span className="min-w-0 truncate">
+              To <b className="font-semibold text-[var(--ink)]">{toLabel}</b>
+              {subjectLine ? <> · {subjectLine}</> : null}
+            </span>
+          )}
           {replyTo && onClearReply ? (
             <button type="button" className="shrink-0 whitespace-nowrap text-[var(--action)]" onClick={onClearReply}>
               New subject
@@ -560,7 +603,7 @@ export function EmailComposer({
           className="b-act b-act-primary shrink-0"
           data-action="send"
           disabled={busy || !text.trim() || tooBig || (needsAddress && !address.trim())}
-          title="Goes from admissions@ to this parent only"
+          title="Goes from admissions@ to the addresses shown only"
         >
           <span className="b-act-i">
             <Send data-icon aria-hidden />
@@ -589,6 +632,7 @@ export function EmailComposer({
 export function useFamilyEmailThread({
   conversationId,
   contactEmail,
+  contactEmail2 = null,
   lastWhatsAppAt,
   hasPhone,
   resyncToken,
@@ -596,6 +640,8 @@ export function useFamilyEmailThread({
 }: {
   conversationId: string | null;
   contactEmail: string | null;
+  /** the second parent's email (migration 135) */
+  contactEmail2?: string | null;
   lastWhatsAppAt: string | null;
   hasPhone: boolean;
   resyncToken: number;
@@ -619,6 +665,8 @@ export function useFamilyEmailThread({
   // as the server picks it: the email chosen, else the parent's last, else the last one sent to them
   const target = replyTo ?? lastIn ?? lastEmail;
   const to = target?.party_email ?? contactEmail ?? "";
+  // who it can go to: the address replied to and both parents' saved addresses, all picked to start with (14 Dec)
+  const recipients = [...new Set([to, contactEmail, contactEmail2].map((a) => (a ?? "").trim().toLowerCase()).filter(Boolean))];
 
   const reply = useCallback(
     (e: EmailRow) => {
@@ -666,6 +714,7 @@ export function useFamilyEmailThread({
         conversationId={conversationId}
         replyTo={target}
         toLabel={to}
+        recipients={recipients}
         needsAddress={!to}
         needsSubject={!target}
         onClearReply={target ? () => setReplyTo(null) : undefined}

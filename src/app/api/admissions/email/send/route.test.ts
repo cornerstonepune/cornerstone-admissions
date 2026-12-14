@@ -45,6 +45,13 @@ const email = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** The family's thread: the parent, with the addresses saved on them (migration 135: a second parent's). */
+const family = (email: string | null = "priya@gmail.com", email2: string | null = null) => ({
+  id: C,
+  account_id: "a1",
+  contact: { id: "p1", name: "Priya", email, email2 },
+});
+
 beforeEach(() => {
   h.cfg = CFG;
   h.owner = { id: "a1", owner: "o1" };
@@ -67,7 +74,7 @@ describe("POST /api/admissions/email/send", () => {
   });
 
   it("replies to the parent only, in the same Gmail thread, and stores it as sent by this staff member", async () => {
-    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()], conversations: [family()] }), accountId: "a1", userId: "u1" });
     const res = await post({ conversation_id: C, reply_to_id: E, text: "Yes, the Aadhaar copy too." });
     expect(res.status).toBe(201);
     const [raw, thread] = h.send.mock.calls[0];
@@ -88,7 +95,7 @@ describe("POST /api/admissions/email/send", () => {
 
   it("refuses an account that doesn't own the mailbox", async () => {
     h.owner = { id: "other", owner: "o2" };
-    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()], conversations: [family()] }), accountId: "a1", userId: "u1" });
     expect((await post({ conversation_id: C, reply_to_id: E, text: "Hi" })).status).toBe(403);
     expect(h.send).not.toHaveBeenCalled();
   });
@@ -111,13 +118,53 @@ describe("POST /api/admissions/email/send", () => {
     expect(contacts[0].email).toBe("priya@gmail.com");
   });
 
-  it("ignores a typed address when the family already has one: it goes to the address on file", async () => {
-    const contacts = [{ id: "p1", name: "Priya", email: "priya@gmail.com" }];
+  it("refuses an address not saved on the family once it has one, and changes nothing", async () => {
+    const contacts = [{ id: "p1", name: "Priya", email: "priya@gmail.com", email2: null }];
     const conv = { id: C, account_id: "a1", contact: contacts[0] };
     h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv], contacts }), accountId: "a1", userId: "u1" });
-    expect((await post({ conversation_id: C, subject: "Visit", text: "Hello", to: "someone@else.com" })).status).toBe(201);
-    expect(h.inserts[0]).toMatchObject({ party_email: "priya@gmail.com" });
+    expect((await post({ conversation_id: C, subject: "Visit", text: "Hello", to: "someone@else.com" })).status).toBe(422);
+    expect(h.send).not.toHaveBeenCalled();
     expect(contacts[0].email).toBe("priya@gmail.com");
+  });
+
+  it("sends one email to both parents when both are picked", async () => {
+    h.requireRole.mockResolvedValueOnce({
+      supabase: createFakeDb({ email_messages: [], conversations: [family("priya@gmail.com", "rohan@gmail.com")] }),
+      accountId: "a1",
+      userId: "u1",
+    });
+    const res = await post({ conversation_id: C, subject: "Visit", text: "Hello", to: ["priya@gmail.com", "Rohan@Gmail.com"] });
+    expect(res.status).toBe(201);
+    expect(h.send).toHaveBeenCalledTimes(1);
+    const [raw] = h.send.mock.calls[0];
+    expect(raw).toMatch(/^To: Priya <priya@gmail.com>, rohan@gmail.com$/m);
+    expect(h.inserts[0]).toMatchObject({ party_email: "priya@gmail.com", to_emails: ["priya@gmail.com", "rohan@gmail.com"] });
+  });
+
+  it("replies to the email under it and copies the other parent, never anyone else", async () => {
+    h.requireRole.mockResolvedValueOnce({
+      supabase: createFakeDb({ email_messages: [email()], conversations: [family("priya@gmail.com", "rohan@gmail.com")] }),
+      accountId: "a1",
+      userId: "u1",
+    });
+    const form = new FormData();
+    form.set("conversation_id", C);
+    form.set("reply_to_id", E);
+    form.set("text", "Both of you, please.");
+    form.append("to", "priya@gmail.com");
+    form.append("to", "rohan@gmail.com");
+    expect((await POST(new Request("http://test", { method: "POST", body: form }))).status).toBe(201);
+    expect(h.send.mock.calls[0][0]).toMatch(/^To: Priya <priya@gmail.com>, rohan@gmail.com$/m);
+    expect(h.send.mock.calls[0][0]).toMatch(/^Subject: Re: Documents$/m);
+
+    h.requireRole.mockResolvedValueOnce({
+      supabase: createFakeDb({ email_messages: [email()], conversations: [family("priya@gmail.com", "rohan@gmail.com")] }),
+      accountId: "a1",
+      userId: "u1",
+    });
+    const res = await post({ conversation_id: C, reply_to_id: E, text: "Hi", to: ["priya@gmail.com", "stranger@x.com"] });
+    expect(res.status).toBe(422);
+    expect(h.send).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a typed list or a missing address, and sends nothing", async () => {
@@ -135,7 +182,7 @@ describe("POST /api/admissions/email/send", () => {
       threadId: "thread-9",
       payload: { mimeType: "multipart/mixed", parts: [{ mimeType: "application/pdf", filename: "fees.pdf", body: { attachmentId: "g-att", size: 9 } }] },
     });
-    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()], conversations: [family()] }), accountId: "a1", userId: "u1" });
     const form = new FormData();
     form.set("conversation_id", C);
     form.set("reply_to_id", E);
@@ -150,7 +197,7 @@ describe("POST /api/admissions/email/send", () => {
   });
 
   it("refuses files over 4 MB together, before anything is sent", async () => {
-    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()] }), accountId: "a1", userId: "u1" });
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [email()], conversations: [family()] }), accountId: "a1", userId: "u1" });
     const form = new FormData();
     form.set("conversation_id", C);
     form.set("text", "Big");

@@ -78,17 +78,23 @@ export function rowFor(e: ParsedEmail, accountId: string, direction: "in" | "out
   };
 }
 
-/** The family (contact) whose address this is, in this account. Oldest first when two share an address. */
-async function contactFor(db: Db, accountId: string, email: string): Promise<string | null> {
-  const { data, error } = await db
-    .from("contacts")
-    .select("id")
-    .eq("account_id", accountId)
-    .ilike("email", email.replace(/[\\%_]/g, (c) => `\\${c}`))
-    .order("created_at", { ascending: true })
-    .limit(1);
-  if (error) throw new Error(error.message);
-  return (data?.[0]?.id as string | undefined) ?? null;
+/** The family (contact) whose address this is, in this account: either parent's (email, then email2, migration 135).
+ * Oldest first when two share an address. */
+export async function contactFor(db: Db, accountId: string, email: string): Promise<string | null> {
+  const pattern = email.replace(/[\\%_]/g, (c) => `\\${c}`);
+  for (const column of ["email", "email2"]) {
+    const { data, error } = await db
+      .from("contacts")
+      .select("id")
+      .eq("account_id", accountId)
+      .ilike(column, pattern)
+      .order("created_at", { ascending: true })
+      .limit(1);
+    if (error) throw new Error(error.message);
+    const id = data?.[0]?.id as string | undefined;
+    if (id) return id;
+  }
+  return null;
 }
 
 /** The family's one conversation (as the webhook keeps it), made now when they have never written. */

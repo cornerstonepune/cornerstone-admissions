@@ -64,7 +64,7 @@ interface LeadDetail {
       stage_id: string;
       notes: string | null;
       conversation_id: string | null;
-      contact: { name: string | null; phone: string; email: string | null } | null;
+      contact: { name: string | null; phone: string; email: string | null; email2?: string | null } | null;
     };
   };
   stages: { id: string; name: string; position: number }[];
@@ -194,6 +194,7 @@ export function EditForm({
     parent_name: lead.deal.contact?.name ?? "",
     phone: lead.deal.contact?.phone ?? "",
     email: lead.deal.contact?.email ?? "",
+    email2: lead.deal.contact?.email2 ?? "",
   };
   const [values, setValues] = useState(initial);
   const set = (k: string) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [k]: e.target.value }));
@@ -249,6 +250,7 @@ export function EditForm({
         {text("parent_name", "Name", { maxLength: 80, autoComplete: "name" })}
         {text("phone", "Phone", { type: "tel", inputMode: "tel", required: true })}
         {text("email", "Email", { type: "email", inputMode: "email", maxLength: 254 })}
+        {text("email2", "Second parent's email", { type: "email", inputMode: "email", maxLength: 254 })}
         {text("area", "Area", { maxLength: 120 })}
         {pick("source_id", "Source", withCurrent(data.sources, lead.source_id, lead.source))}
       </Section>
@@ -804,6 +806,14 @@ function LeadPage({
                       value: contact?.email ? (
                         <a href={`mailto:${contact.email}`} className="break-all text-[var(--link)]">
                           {contact.email}
+                        </a>
+                      ) : null,
+                    },
+                    {
+                      label: "Second parent's email",
+                      value: contact?.email2 ? (
+                        <a href={`mailto:${contact.email2}`} className="break-all text-[var(--link)]">
+                          {contact.email2}
                         </a>
                       ) : null,
                     },

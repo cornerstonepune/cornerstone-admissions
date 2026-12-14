@@ -612,6 +612,7 @@ function InboxPageInner() {
   const familyEmail = useFamilyEmailThread({
     conversationId: activeConversation?.id ?? null,
     contactEmail: activeContact?.email?.trim() || null,
+    contactEmail2: activeContact?.email2?.trim() || null,
     lastWhatsAppAt,
     hasPhone: Boolean(activeContact?.phone),
     resyncToken,
