@@ -40,10 +40,15 @@ export function ConsoleHandover({ leadId, lead, canEdit }: { leadId: string; lea
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admissions/leads/${leadId}/handover`);
-    if (res.ok) setHandover(((await res.json()) as { handover: Handover | null }).handover);
-  }, [leadId]);
+    if (!res.ok) return;
+    const got = ((await res.json()) as { handover: Handover | null }).handover;
+    setHandover(got);
+    // ADR 0056: an admitted lead not yet handed over opens its Admit form at once, so the fields the console needs are
+    // filled before anything else
+    if (got === null && canEdit) setForm(prefill(lead));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lead is read once, when the panel opens
+  }, [leadId, canEdit]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first fetch on open; state is set after it resolves
     load();
   }, [load]);
 
