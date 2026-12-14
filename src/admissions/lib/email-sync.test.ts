@@ -1,6 +1,6 @@
 // ADR 0054 · Which address is the parent's on an email, what is stored, and that the sync is off until set up.
 import { describe, expect, it } from "vitest";
-import { isNoise, partyOf, rowFor, runEmailSync } from "./email-sync";
+import { contactFor, isNoise, partyOf, rowFor, runEmailSync } from "./email-sync";
 import type { ParsedEmail } from "./email-parse";
 
 const MAILBOX = "admissions@cornerstoneschool.in";
@@ -51,5 +51,31 @@ describe("isNoise", () => {
     expect(isNoise(person, "mail-noreply@google.com")).toBe(true);
     expect(isNoise(person, "no-reply@cal.com")).toBe(true);
     expect(isNoise({ automated: true }, "aryan.fotedar@timesinternet.in")).toBe(true);
+  });
+});
+
+describe("contactFor", () => {
+  // a stub of the one query: contacts of the account whose column matches the address, case ignored
+  const db = (rows: { id: string; email: string | null; email2: string | null }[]) => ({
+    from: () => {
+      let column = "";
+      let value = "";
+      const q = {
+        select: () => q,
+        eq: () => q,
+        ilike: (c: string, v: string) => ((column = c), (value = v.toLowerCase()), q),
+        order: () => q,
+        limit: async () => ({ data: rows.filter((r) => (r as Record<string, string | null>)[column]?.toLowerCase() === value), error: null }),
+      };
+      return q;
+    },
+  });
+
+  it("files mail from either parent under the family (migration 135)", async () => {
+    const family = [{ id: "p1", email: "priya@gmail.com", email2: "rohan@gmail.com" }];
+    expect(await contactFor(db(family) as never, "acc", "priya@gmail.com")).toBe("p1");
+    expect(await contactFor(db(family) as never, "acc", "Rohan@Gmail.com")).toBe("p1");
+    expect(await contactFor(db(family) as never, "acc", "someone@x.in")).toBeNull();
+    expect(await contactFor(db([{ id: "p2", email: "*@gmail.com", email2: null }]) as never, "acc", "*@gmail.com")).toBeNull();
   });
 });

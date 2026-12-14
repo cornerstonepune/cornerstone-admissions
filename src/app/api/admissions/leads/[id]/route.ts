@@ -14,7 +14,7 @@ const badId = () => NextResponse.json({ error: "Not a valid id" }, { status: 400
  *                                   { exit: "lost", lost_reason_id } or { exit: "dormant" } closes it.
  *                                   Lost without a reason is refused by the database: 422.
  *                                   { fields: { child_name, child_dob, grade, campus_id, area, source_id, notes,
- *                                   parent_name, phone, email } } edits the details (Edit mode); a phone another
+ *                                   parent_name, phone, email, email2 } } edits the details (Edit mode); a phone another
  *                                   family has is 409. Agent and up.
  * DELETE /api/admissions/leads/[id] — admin only: deletes the lead and all it carries; the parent stays (ADR 0038).
  * RLS scopes every read and write to the caller's account.
@@ -33,7 +33,7 @@ export async function GET(_request: Request, context: Ctx) {
         "id, contact_id, child_name, child_dob, grade, daycare, area, campus_id, source_id, exit, exited_at, admitted_at, created_at, days_in_stage, " +
           "campus:admissions_settings!leads_campus_id_fkey(label), source:admissions_settings!leads_source_id_fkey(label), " +
           "lost_reason:admissions_settings!leads_lost_reason_id_fkey(label), " +
-          "deal:deals(id, stage_id, pipeline_id, notes, conversation_id, contact:contacts(name, phone, email))",
+          "deal:deals(id, stage_id, pipeline_id, notes, conversation_id, contact:contacts(name, phone, email, email2))",
       )
       .eq("id", id)
       .maybeSingle();

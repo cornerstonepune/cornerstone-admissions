@@ -117,6 +117,8 @@ export interface Contact {
   wa_username?: string | null;
   name?: string;
   email?: string;
+  /** The second parent's email (admissions migration 135). */
+  email2?: string | null;
   company?: string;
   avatar_url?: string;
   created_at: string;

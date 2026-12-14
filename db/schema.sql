@@ -1643,7 +1643,9 @@ CREATE TABLE public.contacts (
     phone_normalized text GENERATED ALWAYS AS (regexp_replace(phone, '\D'::text, ''::text, 'g'::text)) STORED,
     wa_user_id text,
     wa_parent_user_id text,
-    wa_username text
+    wa_username text,
+    email2 text,
+    CONSTRAINT contacts_email2_check CHECK (((email2 IS NULL) OR (length(email2) <= 254)))
 );
 
 
@@ -2022,8 +2024,11 @@ BEGIN
     RAISE EXCEPTION 'No email address' USING ERRCODE = '22023';
   END IF;
 
+  -- the first parent's address when the family has none, else the second parent's when that is empty (migration 135)
   UPDATE public.contacts SET email = v_email
   WHERE id = p_contact_id AND (email IS NULL OR btrim(email) = '');
+  UPDATE public.contacts SET email2 = v_email
+  WHERE id = p_contact_id AND lower(btrim(email)) <> v_email AND (email2 IS NULL OR btrim(email2) = '');
 
   SELECT id INTO v_conv FROM public.conversations
   WHERE account_id = v_account AND contact_id = p_contact_id ORDER BY created_at LIMIT 1;

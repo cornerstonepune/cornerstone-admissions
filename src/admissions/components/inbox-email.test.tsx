@@ -120,6 +120,28 @@ describe("EmailComposer", () => {
     expect(send.textContent).toContain("Send email");
   });
 
+  it("puts both parents on the email, lets staff leave one off, and sends only the ones left", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ email: email({ direction: "out" }) }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await render(
+      <EmailComposer conversationId="c1" replyTo={null} toLabel="priya@gmail.com" recipients={["priya@gmail.com", "rohan@gmail.com"]} needsSubject={false} onSent={() => {}} />,
+    );
+    expect(container.textContent).toContain("priya@gmail.com");
+    expect(container.textContent).toContain("rohan@gmail.com");
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Leave rohan@gmail.com off this email"]')!.click());
+    // the last one left can't be removed
+    expect(container.querySelector('button[aria-label="Leave priya@gmail.com off this email"]')).toBeNull();
+    const box = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, "Hello");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => container.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
+    const form = (fetchMock.mock.calls[0] as unknown as [string, { body: FormData }])[1].body;
+    expect(form.getAll("to")).toEqual(["priya@gmail.com"]);
+    vi.unstubAllGlobals();
+  });
+
   it("asks for the parent's email when the family has none, and sends it with the first email", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ email: email({ direction: "out" }) }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);

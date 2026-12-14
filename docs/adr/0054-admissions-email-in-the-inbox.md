@@ -74,3 +74,18 @@ chat › Email when the family had an address on file, but with no address the E
 - "New chat" is now "New message"; its text says the thread also takes email.
 - Rejected: a separate Compose screen sending to any typed address. Mail not tied to a family breaks one thread per
   family, and staff can already add a family first. Still one address per email, still staff-pressed Send, no bulk.
+
+## Amendment 4, 14 Dec 2026 (both parents on one email)
+
+The admissions team asked to send one email to both parents, like a cc, but a family held only one address.
+- Migration 135 adds `contacts.email2`, the second parent's email. It is nullable and additive. This is the one exception
+  to "upstream tables untouched" (ADR 0009): the address belongs to the parent record that every email path already reads,
+  so a side table would only add a join. Edit details on the family page has "Second parent's email".
+- Mail from either address files into the family's thread: the sync matches `email`, then `email2`. Linking a "Not
+  linked" sender to a family that already has a first address saves the new one as `email2` if `email2` is empty.
+  `link_email_sender` is replaced in 135 to do this.
+- The composer lists the address replied to plus both saved addresses, all ticked to start with. Staff can leave any of
+  them off, but at least one must stay. The send route takes `to` as a list, and every address must be saved on this
+  family or be the one replied to. The rule from the security review changes from "one address" to "only this
+  family's own addresses". All go in To, in one email. Send is still pressed by staff, and nothing goes out in bulk.
+- Still open: Quick add asks for one email only, so the second address is added on the family page.
