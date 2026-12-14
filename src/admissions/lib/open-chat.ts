@@ -1,4 +1,4 @@
-// The parent's WhatsApp chat, found or made (POST /api/admissions/chat). Used by the family panel and New chat.
+// The parent's WhatsApp chat, found or made (POST /api/admissions/chat). Used by the family panel and New message.
 export async function openParentChat(contactId: string): Promise<{ conversationId: string } | { error: string }> {
   try {
     const res = await fetch("/api/admissions/chat", {

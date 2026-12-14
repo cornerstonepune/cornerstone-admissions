@@ -2,6 +2,7 @@
 
 // Inbox › New chat (Nimish, 11 Dec): find a family by parent, child or number and open their WhatsApp chat, as on a
 // phone. A family not with us yet is added first (Add a family), so every chat has a family behind it.
+// 14 Dec: "New message", because the same thread is where the first email to a family is written (Email switch).
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -82,14 +83,15 @@ export function NewChat() {
         <span className="b-act-i" aria-hidden>
           <MessageCirclePlus className="size-4" />
         </span>
-        New chat
+        New message
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="gap-[var(--space-3)]">
-          <DialogTitle>New chat</DialogTitle>
+          <DialogTitle>New message</DialogTitle>
           <DialogDescription>
-            Find the family by parent, child or number. If the parent hasn&apos;t written in the last 24 hours, the chat
-            opens with a template: WhatsApp allows only an approved template until they reply.
+            Find the family by parent, child or number. Their thread opens: pick WhatsApp or Email above the box. On
+            WhatsApp, a parent who hasn&apos;t written in the last 24 hours gets an approved template first. For email,
+            type their address if it isn&apos;t on file; it&apos;s saved to the family.
           </DialogDescription>
           <input
             autoFocus

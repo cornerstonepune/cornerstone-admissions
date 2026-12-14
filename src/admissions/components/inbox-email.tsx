@@ -411,6 +411,7 @@ export function EmailComposer({
   conversationId,
   replyTo,
   toLabel,
+  needsAddress = false,
   needsSubject,
   onSent,
   onClearReply,
@@ -418,12 +419,15 @@ export function EmailComposer({
   conversationId: string | null;
   replyTo: EmailRow | null;
   toLabel: string;
+  /** the family has no email yet: ask for it (the server saves it to the family once sent) */
+  needsAddress?: boolean;
   needsSubject: boolean;
   onSent: (e: EmailRow) => void;
   onClearReply?: () => void;
 }) {
   const [text, setText] = useState("");
   const [subject, setSubject] = useState("");
+  const [address, setAddress] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -439,7 +443,7 @@ export function EmailComposer({
   };
   const send = async (ev: FormEvent) => {
     ev.preventDefault();
-    if (!text.trim() || busy || tooBig) return;
+    if (!text.trim() || busy || tooBig || (needsAddress && !address.trim())) return;
     setBusy(true);
     setError(null);
     try {
@@ -448,12 +452,14 @@ export function EmailComposer({
       if (conversationId) form.set("conversation_id", conversationId);
       if (replyTo) form.set("reply_to_id", replyTo.id);
       if (needsSubject && !replyTo) form.set("subject", subject);
+      if (needsAddress) form.set("to", address);
       for (const f of files) form.append("files", f, f.name);
       const res = await fetch("/api/admissions/email/send", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as { email?: EmailRow; error?: string };
       if (!res.ok || !body.email) return setError(body.error ?? "Couldn't send. Nothing was sent.");
       setText("");
       setSubject("");
+      setAddress("");
       setFiles([]);
       onSent(body.email);
     } catch {
@@ -473,17 +479,32 @@ export function EmailComposer({
   }, [text]);
   return (
     <form data-block="EmailComposer" onSubmit={send} className="grid gap-[var(--space-1)] bg-[var(--ground)] px-[var(--space-3)] pb-[var(--space-2)] pt-[var(--space-1)]">
-      <p className="m-0 flex min-w-0 items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
-        <span className="min-w-0 truncate">
-          To <b className="font-semibold text-[var(--ink)]">{toLabel}</b>
-          {subjectLine ? <> · {subjectLine}</> : null}
-        </span>
-        {replyTo && onClearReply ? (
-          <button type="button" className="shrink-0 whitespace-nowrap text-[var(--action)]" onClick={onClearReply}>
-            New subject
-          </button>
-        ) : null}
-      </p>
+      {needsAddress ? (
+        <input
+          aria-label="Parent's email"
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          required
+          maxLength={254}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Parent's email: saved to the family when you send"
+          className="h-[var(--tap)] rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body"
+        />
+      ) : (
+        <p className="m-0 flex min-w-0 items-center gap-x-[var(--space-1)] text-meta text-[var(--ink-muted)]">
+          <span className="min-w-0 truncate">
+            To <b className="font-semibold text-[var(--ink)]">{toLabel}</b>
+            {subjectLine ? <> · {subjectLine}</> : null}
+          </span>
+          {replyTo && onClearReply ? (
+            <button type="button" className="shrink-0 whitespace-nowrap text-[var(--action)]" onClick={onClearReply}>
+              New subject
+            </button>
+          ) : null}
+        </p>
+      )}
       {needsSubject && !replyTo ? (
         <input
           aria-label="Subject"
@@ -538,7 +559,7 @@ export function EmailComposer({
           type="submit"
           className="b-act b-act-primary shrink-0"
           data-action="send"
-          disabled={busy || !text.trim() || tooBig}
+          disabled={busy || !text.trim() || tooBig || (needsAddress && !address.trim())}
           title="Goes from admissions@ to this parent only"
         >
           <span className="b-act-i">
@@ -593,8 +614,10 @@ export function useFamilyEmailThread({
   const lastEmail = rows?.length ? rows[rows.length - 1] : null;
   const emailFirst = Boolean(lastEmail && (!lastWhatsAppAt || Date.parse(lastEmail.sent_at) > Date.parse(lastWhatsAppAt)));
   const canEmail = Boolean(rows?.length || contactEmail);
-  const channel = picked ?? (emailFirst && canEmail ? "email" : hasPhone ? "whatsapp" : canEmail ? "email" : "whatsapp");
-  const target = replyTo ?? lastIn;
+  // a family with no email yet can still be emailed: the composer asks for the address and saves it to the family
+  const channel = picked ?? (emailFirst && canEmail ? "email" : hasPhone ? "whatsapp" : "email");
+  // as the server picks it: the email chosen, else the parent's last, else the last one sent to them
+  const target = replyTo ?? lastIn ?? lastEmail;
   const to = target?.party_email ?? contactEmail ?? "";
 
   const reply = useCallback(
@@ -628,20 +651,22 @@ export function useFamilyEmailThread({
         : rows?.length
           ? "WhatsApp, because the parent last wrote on WhatsApp."
           : null;
-  const composerHeader = canEmail ? (
+  const composerHeader = (
     <ChannelSwitch
       value={channel}
       onChange={setPicked}
-      note={note}
+      note={channel === "email" && !to ? "No email on file yet: type it below and it's saved to the family." : note}
       whatsappOff={hasPhone ? null : "WhatsApp needs a phone number on the family."}
     />
-  ) : null;
+  );
   const composer =
-    channel === "email" && canEmail ? (
+    channel === "email" ? (
       <EmailComposer
+        key={conversationId}
         conversationId={conversationId}
         replyTo={target}
         toLabel={to}
+        needsAddress={!to}
         needsSubject={!target}
         onClearReply={target ? () => setReplyTo(null) : undefined}
         onSent={(e) => {

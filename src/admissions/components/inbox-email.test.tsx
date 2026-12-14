@@ -119,4 +119,31 @@ describe("EmailComposer", () => {
     expect(send.disabled).toBe(true);
     expect(send.textContent).toContain("Send email");
   });
+
+  it("asks for the parent's email when the family has none, and sends it with the first email", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ email: email({ direction: "out" }) }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSent = vi.fn();
+    await render(<EmailComposer conversationId="c1" replyTo={null} toLabel="" needsAddress needsSubject onSent={onSent} />);
+    const type = (el: HTMLInputElement | HTMLTextAreaElement, v: string) => {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const address = container.querySelector<HTMLInputElement>("input[aria-label=\"Parent's email\"]")!;
+    const send = container.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    await act(async () => {
+      type(container.querySelector<HTMLInputElement>("input[aria-label=Subject]")!, "Your visit");
+      type(container.querySelector<HTMLTextAreaElement>("textarea")!, "Hello");
+    });
+    expect(send.disabled).toBe(true); // no address yet
+    await act(async () => type(address, "priya@gmail.com"));
+    expect(send.disabled).toBe(false);
+    await act(async () => send.click());
+    const form = (fetchMock.mock.calls[0] as unknown as [string, { body: FormData }])[1].body;
+    expect(form.get("to")).toBe("priya@gmail.com");
+    expect(form.get("subject")).toBe("Your visit");
+    expect(onSent).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
