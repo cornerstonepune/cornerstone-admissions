@@ -76,5 +76,6 @@ describe("contactFor", () => {
     expect(await contactFor(db(family) as never, "acc", "priya@gmail.com")).toBe("p1");
     expect(await contactFor(db(family) as never, "acc", "Rohan@Gmail.com")).toBe("p1");
     expect(await contactFor(db(family) as never, "acc", "someone@x.in")).toBeNull();
+    expect(await contactFor(db([{ id: "p2", email: "*@gmail.com", email2: null }]) as never, "acc", "*@gmail.com")).toBeNull();
   });
 });

@@ -81,6 +81,7 @@ export function rowFor(e: ParsedEmail, accountId: string, direction: "in" | "out
 /** The family (contact) whose address this is, in this account: either parent's (email, then email2, migration 135).
  * Oldest first when two share an address. */
 export async function contactFor(db: Db, accountId: string, email: string): Promise<string | null> {
+  if (email.includes("*")) return null; // PostgREST reads * in ilike as a wildcard: such a sender is linked by hand
   const pattern = email.replace(/[\\%_]/g, (c) => `\\${c}`);
   for (const column of ["email", "email2"]) {
     const { data, error } = await db
