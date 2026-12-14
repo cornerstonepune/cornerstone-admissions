@@ -62,3 +62,15 @@ system tags it, and each family page shows the whole history. Mock and self-crit
 - The email composer is one row (Attach, a box that grows, Send) under the "Reply by" switch; list times read
   "2:33 pm / Yesterday / Tue / 9 Dec" (India time); a row carries one mark at most (the unread count).
 - Blocked or not-installed phone alerts are a short button in the page head; the how-to opens on press.
+
+## Amendment 3, 14 Dec 2026 (the first email to a family who has never written)
+
+Nimish asked how staff write the first email to a parent who has never written. It already worked through Inbox › New
+chat › Email when the family had an address on file, but with no address the Email switch was hidden and nothing said why.
+- The WhatsApp | Email switch now shows for every open family. With no address on file, the email composer asks for the
+  parent's email; the send route takes it as `to` only when the family has none, sends to that one address, then saves it
+  to the family as the caller (only if the address is still the one read, so nothing on file is overwritten).
+- With no inbound email, the composer replies under the last email sent to the family, as the server already did.
+- "New chat" is now "New message"; its text says the thread also takes email.
+- Rejected: a separate Compose screen sending to any typed address. Mail not tied to a family breaks one thread per
+  family, and staff can already add a family first. Still one address per email, still staff-pressed Send, no bulk.

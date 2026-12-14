@@ -1,5 +1,6 @@
 // POST /api/admissions/email/send — a staff member's email to one parent, from admissions@ (ADR 0054). Agent and up.
-// { conversation_id, text, reply_to_id?, subject? } for a family, or { reply_to_id, text } for a "Not linked" email.
+// { conversation_id, text, reply_to_id?, subject?, to? } for a family, or { reply_to_id, text } for a "Not linked" email.
+// `to` counts only for a family with no address on file: the first email to them. Once sent, it is saved to the family.
 // JSON, or multipart form data with the same fields plus up to 5 `files` (4 MB in all) attached to the email.
 // Goes to exactly one address: the parent's (the email replied to, else the family's address on file). Never bulk.
 // The caller's own RLS reads every row first, so nobody sends from another account's thread.
@@ -96,6 +97,8 @@ export async function POST(request: Request) {
     let subject: string;
     let contactId: string | null;
     let convId: string | null;
+    let saveAddress = false; // a typed address for a family with none on file: saved once the email has gone
+    let readEmail: string | null = null; // the family's address as read, so the save can't overwrite a newer one
     if (target) {
       to = target.party_email!;
       toName = target.direction === "in" ? target.from_name : null;
@@ -113,15 +116,20 @@ export async function POST(request: Request) {
       if (error) return bad(error.message, 500);
       const contact = (conv?.contact ?? null) as unknown as { id: string; name: string | null; email: string | null } | null;
       if (!conv || !contact) return bad("No such family", 404);
-      if (!contact.email?.trim()) return bad("This family has no email address. Add it on the family page first.", 422);
+      const onFile = contact.email?.trim().toLowerCase() ?? "";
+      saveAddress = !onFile;
+      readEmail = contact.email;
+      to = onFile || str(body?.to).toLowerCase();
+      if (!to) return bad("Add the parent's email address.", 422);
       subject = str(body?.subject);
       if (!subject) return bad("Add a subject.");
-      to = contact.email.trim().toLowerCase();
       toName = contact.name;
       contactId = contact.id;
       convId = conv.id as string;
     }
-    if (!isOneAddress(to)) return bad("The family's email address isn't one valid address. Fix it on the family page.", 422);
+    if (!isOneAddress(to) || to.length > 254) {
+      return bad(saveAddress ? "That isn't one valid email address." : "The family's email address isn't one valid address. Fix it on the family page.", 422);
+    }
     if (to === cfg.mailbox) return bad("That's the school's own address.", 422);
 
     const domain = cfg.mailbox.split("@")[1];
@@ -169,6 +177,12 @@ export async function POST(request: Request) {
       read_at: now,
     };
     const admin = supabaseAdmin();
+    if (saveAddress && contactId) {
+      // as the caller, like Edit details; only while the family still has no address, so nothing is overwritten
+      const q = db.from("contacts").update({ email: to }).eq("id", contactId);
+      const { error: ae } = await (readEmail === null ? q.is("email", null) : q.eq("email", readEmail));
+      if (ae) console.error("[email] sent but address not saved", contactId, ae.message);
+    }
     const { data: stored, error: se } = await admin.from("email_messages").insert(row).select("*").maybeSingle();
     if (se && se.code !== "23505") console.error("[email] sent but not stored", sent.id, se.message); // the cron stores it
     if (convId) await bumpConversation(admin, convId, { direction: "out", subject: row.subject, sent_at: now, unread: false });

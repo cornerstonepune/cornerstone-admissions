@@ -100,6 +100,35 @@ describe("POST /api/admissions/email/send", () => {
     expect(h.send).not.toHaveBeenCalled();
   });
 
+  it("sends the first email to a typed address for a family with none on file, then saves it to the family", async () => {
+    const contacts = [{ id: "p1", name: "Priya", email: null as string | null }];
+    const conv = { id: C, account_id: "a1", contact: contacts[0] };
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv], contacts }), accountId: "a1", userId: "u1" });
+    const res = await post({ conversation_id: C, subject: "Visit", text: "Hello", to: " Priya@Gmail.com " });
+    expect(res.status).toBe(201);
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.inserts[0]).toMatchObject({ party_email: "priya@gmail.com", to_emails: ["priya@gmail.com"], conversation_id: C });
+    expect(contacts[0].email).toBe("priya@gmail.com");
+  });
+
+  it("ignores a typed address when the family already has one: it goes to the address on file", async () => {
+    const contacts = [{ id: "p1", name: "Priya", email: "priya@gmail.com" }];
+    const conv = { id: C, account_id: "a1", contact: contacts[0] };
+    h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv], contacts }), accountId: "a1", userId: "u1" });
+    expect((await post({ conversation_id: C, subject: "Visit", text: "Hello", to: "someone@else.com" })).status).toBe(201);
+    expect(h.inserts[0]).toMatchObject({ party_email: "priya@gmail.com" });
+    expect(contacts[0].email).toBe("priya@gmail.com");
+  });
+
+  it("refuses a typed list or a missing address, and sends nothing", async () => {
+    for (const to of ["a@x.com, b@y.com", ""]) {
+      const conv = { id: C, account_id: "a1", contact: { id: "p1", name: "P", email: null } };
+      h.requireRole.mockResolvedValueOnce({ supabase: createFakeDb({ email_messages: [], conversations: [conv] }), accountId: "a1", userId: "u1" });
+      expect((await post({ conversation_id: C, subject: "Hi", text: "Hi", to })).status).toBe(422);
+    }
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
   it("attaches files sent as form data, and stores Gmail's ids for them", async () => {
     h.get.mockReset().mockResolvedValue({
       id: "sent-1",
