@@ -34,6 +34,11 @@ describe("ConsoleHandover", () => {
   it("opens the Admit form at once when the lead has not been handed over", async () => {
     await open(null);
     expect(container.querySelector("#admit-dob")).not.toBeNull();
+    expect(container.querySelector<HTMLInputElement>("#admit-first")?.value).toBe("Kid");
+  });
+  it("opens no form while a send waits", async () => {
+    await open({ status: "pending", tries: 1, last_error: null, result: null, form: {}, sent_at: null });
+    expect(container.querySelector("#admit-dob")).toBeNull();
   });
   it("opens no form for a viewer", async () => {
     await open(null, false);
