@@ -1,5 +1,6 @@
 import {
   Bell,
+  Camera,
   CalendarDays,
   ChartColumn,
   ChevronLeft,
@@ -21,6 +22,7 @@ import {
   Plus,
   Settings,
   SlidersHorizontal,
+  TriangleAlert,
   Sun,
   Video,
   Workflow,
@@ -51,6 +53,9 @@ export const ICONS = {
   collapse: PanelLeftClose,
   expand: PanelLeftOpen,
   close: X,
+  // Report a problem in the bar (ADR 0058): its drawing, and Capture this page
+  problem: TriangleAlert,
+  capture: Camera,
   // S-admissions-settings: add a setting, and a change-log line
   add: Plus,
   edit: Pencil,

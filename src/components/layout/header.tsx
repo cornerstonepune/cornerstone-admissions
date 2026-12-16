@@ -4,9 +4,10 @@ import { useAuth } from "@/hooks/use-auth";
 import Link from "@/admissions/components/link";
 import { BrandMark } from "@/admissions/components/brand-mark";
 import { Icon } from "@/admissions/components/icons";
+import { ReportProblem } from "@/admissions/components/report-problem";
 
-// The Cornerstone bar (S-frame): the dark band across the top. The mark links to Today; on the right the member's name and role,
-// and Sign out. At 700 px or less the Menu button opens the sidebar's drawer and the name gives way.
+// The Cornerstone bar (S-frame): the dark band across the top. The mark links to Today; on the right Report a problem (ADR 0058), the member's name and
+// role, and Sign out. At 700 px or less the Menu button opens the sidebar's drawer and the name gives way.
 interface HeaderProps {
   onOpenSidebar?: () => void;
 }
@@ -33,6 +34,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         <BrandMark />
       </Link>
       <span className="flex-1" />
+      <ReportProblem className={`${BAR_BUTTON} whitespace-nowrap`} />
       {name ? (
         <span className="truncate max-wide:hidden">
           {name}
