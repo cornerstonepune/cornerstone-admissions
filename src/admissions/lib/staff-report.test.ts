@@ -14,6 +14,7 @@ describe("staff report", () => {
   it("keeps the page's path without its ids or query", () => {
     expect(routeOnly("/leads/3f2a9c1e-0000-4000-8000-000000000000?tab=x")).toBe("/leads/[id]");
     expect(routeOnly("https://elsewhere.test/x")).toBe("/");
+    expect(routeOnly("/a`@b<img>")).toBe("/abimg");
   });
 
   it("fences the words so nothing is markdown, and no @ or # can ping or link", () => {

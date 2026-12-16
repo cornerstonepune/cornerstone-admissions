@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { accountId } = await requireRole("admin");
     const { data, error } = await supabaseAdmin().storage.from(SHOT_BUCKET).download(`${accountId}/${id}`);
     if (error || !data) return NextResponse.json({ error: "No screenshot" }, { status: 404 });
-    return new Response(data, { headers: { "Content-Type": data.type || "image/jpeg", "Cache-Control": "private, no-store" } });
+    return new Response(data, { headers: { "Content-Type": data.type || "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" } });
   } catch (err) {
     return toErrorResponse(err);
   }

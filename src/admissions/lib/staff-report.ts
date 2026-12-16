@@ -35,7 +35,8 @@ export function fenced(t: string): string {
 export function routeOnly(path: string): string {
   const p = (path || "/").split(/[?#]/)[0];
   if (!p.startsWith("/") || p.startsWith("//")) return "/";
-  const parts = p.split("/").filter(Boolean).map((s) => (/\d/.test(s) || s.length > 40 ? "[id]" : s));
+  // only letters, dashes and underscores survive, so the path cannot break out of its code span in the issue
+  const parts = p.split("/").filter(Boolean).map((s) => (s === "[id]" || /\d/.test(s) || s.length > 40 ? "[id]" : s.replace(/[^A-Za-z_-]/g, "")));
   return `/${parts.join("/")}`.slice(0, 200);
 }
 
