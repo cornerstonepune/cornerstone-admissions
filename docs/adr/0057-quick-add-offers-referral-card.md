@@ -11,9 +11,13 @@ as Walk-in unless staff changed the source later in the lead panel (Yakshita Kap
 is saved as Walk-in).
 
 ## Decision
-Quick add offers Walk-in, Phone call and Referral card. The filter itself is unchanged.
+- Quick add offers Walk-in, Phone call and Referral card.
+- The Pipeline's Source filter lists every active source from settings, not only those some lead already has, so each
+  of the 6 QR sources (Neev QR, Gurukul QR, Events, Referral card, Instagram and Facebook, Website) can be picked.
+  Matching is unchanged (the lead's saved source).
 
 ## Consequences
 - Leads already saved under the wrong source need staff to fix the source in the lead panel (Edit); no data is changed
   by this ADR.
-- Test: src/app/api/admissions/intake/route.test.ts ("a family someone referred ...").
+- Tests: src/app/api/admissions/intake/route.test.ts ("a family someone referred ..."),
+  src/admissions/lib/pipeline-filter.test.ts ("lists every active source ...").

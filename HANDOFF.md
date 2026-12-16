@@ -8,7 +8,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 ## State
 - Referral filter: works on live (shows Geet + Shlok/Ovee Bhagwat, the only 2 leads saved as Referral card). Cause of
   the complaint: Quick add offered only Walk-in / Phone call, so referred families were saved as Walk-in. Quick add now
-  offers Referral card too (ADR 0057). No migration. Needs the manual deploy. Wrongly-sourced leads: staff fix in panel.
+  offers Referral card too, and the Source filter lists every active source incl. QR ones with no lead yet (ADR 0057). No migration. Needs the manual deploy. Wrongly-sourced leads: staff fix in panel.
 - Live data flag (not changed): Geet is at Admitted but notes say the family took Vibgyor; should be Lost. No console
   handover sent yet. Needs staff/Nimish.
 

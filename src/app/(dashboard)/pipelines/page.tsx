@@ -91,6 +91,7 @@ export default function PipelinesPage() {
   // Admissions pipeline: the open lead panel, "stuck" alert settings, and whether Lost/Dormant leads show.
   const [openLeadId, setOpenLeadId] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<AlertSetting[]>([]);
+  const [sourceLabels, setSourceLabels] = useState<string[]>([]);
   const [showClosed, setShowClosed] = useState(false);
   const [visits, setVisits] = useState({ booked: 0, nextWeek: 0 });
   const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
@@ -202,6 +203,13 @@ export default function PipelinesPage() {
       .eq("active", true)
       .like("key", "stuck%")
       .then(({ data }) => setAlerts((data ?? []) as AlertSetting[]));
+    // every active source, so the Source filter lists QR sources no lead has yet (ADR 0057)
+    supabase
+      .from("admissions_settings")
+      .select("label")
+      .eq("kind", "source")
+      .eq("active", true)
+      .then(({ data }) => setSourceLabels((data ?? []).map((r) => r.label as string)));
   }, [supabase]);
 
   // Upcoming booked visits, for the numbers above the board.
@@ -231,7 +239,7 @@ export default function PipelinesPage() {
     () => (showClosed ? deals : deals.filter((d) => !d.lead?.exit)),
     [deals, showClosed],
   );
-  const options = useMemo(() => filterOptions(deals), [deals]);
+  const options = useMemo(() => filterOptions(deals, sourceLabels), [deals, sourceLabels]);
   // each time-in-stage tag's count, with the other filters as they are
   const tagCounts = useMemo(() => {
     const n = (over: Partial<typeof filter>) => filterBoard(visibleDeals, { ...filter, stuckOnly: false, minDays: 0, ...over }, stuckAfter).length;

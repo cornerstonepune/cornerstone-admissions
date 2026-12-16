@@ -325,8 +325,12 @@ export const AGE_TAGS = [
   { days: 30, words: "1+ month", tone: "late" },
 ] as const;
 
-/** The campus, grade and source choices present on the board (campuses in their settings order). */
-export function filterOptions(deals: readonly FilterableDeal[]): { campuses: string[]; grades: string[]; sources: string[] } {
+/** The campus, grade and source choices present on the board (campuses in their settings order), plus every active
+ * source from settings, so a source no lead has yet still shows (ADR 0057). */
+export function filterOptions(
+  deals: readonly FilterableDeal[],
+  activeSources: readonly string[] = [],
+): { campuses: string[]; grades: string[]; sources: string[] } {
   const leads = deals.flatMap((d) => (d.lead ? [d.lead] : []));
   const uniq = (xs: (string | null | undefined)[]) =>
     [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -335,6 +339,6 @@ export function filterOptions(deals: readonly FilterableDeal[]): { campuses: str
     campuses: [...campusOrder.keys()].sort((a, b) => campusOrder.get(a)! - campusOrder.get(b)!),
     // the school's fixed list (ADR 0053), then any old typed value nobody has mapped yet
     grades: [...GRADES, ...uniq(leads.map((l) => l.grade)).filter((g) => !toGrade(g))],
-    sources: uniq(leads.map((l) => l.source?.label)),
+    sources: uniq([...activeSources, ...leads.map((l) => l.source?.label)]),
   };
 }
