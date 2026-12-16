@@ -2,16 +2,20 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-14 · **By:** Admit form opens when a lead is admitted (ADR 0056) · **Model:** Opus 5.5
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-alon90
+**Updated:** 2026-12-16 · **By:** Fix referral filter (ADR 0057) · **Model:** Opus 5.5
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-689lnb
 
 ## State
-- An admitted lead with no handover opens its Admit form at once (staff who may edit). Test console-handover.test.tsx
-  (3 cases, the first fails without the change); lint clean. No migration. Needs the manual deploy to reach live.
-- First real admission: Mownika's lead (child Sanjeev Ram Vattikuti, Grade 3, 2027-28) is at Visited with no birthday;
-  staff move it to Admitted and fill the form.
+- Referral filter: works on live (shows Geet + Shlok/Ovee Bhagwat, the only 2 leads saved as Referral card). Cause of
+  the complaint: Quick add offered only Walk-in / Phone call, so referred families were saved as Walk-in. Quick add now
+  offers Referral card too, and the Source filter lists every active source incl. QR ones with no lead yet (ADR 0057). No migration. Needs the manual deploy. Wrongly-sourced leads: staff fix in panel.
+- Live data flag (not changed): Geet is at Admitted but notes say the family took Vibgyor; should be Lost. No console
+  handover sent yet. Needs staff/Nimish.
 
-## Previous session (ADR 0054 amendments 3-4, first email to a new parent)
+## Previous session (ADR 0056, Admit form opens on admit)
+- An admitted lead with no handover opens its Admit form at once. Needs the manual deploy to reach live.
+
+## Older (ADR 0054 amendments 3-4)
 - Live needs, in order: migration 135 on the hosted DB (hand-applied, record in schema_migrations), then the manual deploy.
 
 ## Open

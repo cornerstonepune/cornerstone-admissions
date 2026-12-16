@@ -101,4 +101,7 @@ describe("filterOptions", () => {
       sources: ["Walk-in", "Website"],
     });
   });
+  it("lists every active source from settings too, so a QR source with no lead yet can still be picked (ADR 0057)", () => {
+    expect(filterOptions(deals, ["Referral card", "Website", "Neev QR"]).sources).toEqual(["Neev QR", "Referral card", "Walk-in", "Website"]);
+  });
 });

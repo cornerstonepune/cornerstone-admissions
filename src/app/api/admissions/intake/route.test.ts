@@ -61,6 +61,10 @@ describe("quick-add source", () => {
     await post({ ...family, source: "walk_in" });
     expect((h.calls[0] as [unknown, string, Record<string, unknown>])[2]).toMatchObject({ sources: ["walk_in"] });
   });
+  it("a family someone referred can be saved as Referral card (ADR 0057)", async () => {
+    expect((await post({ ...family, source: "referral_card" })).status).toBe(201);
+    expect((h.calls[0] as [unknown, string, Record<string, unknown>])[2]).toMatchObject({ sources: ["referral_card"] });
+  });
   it("anything else is refused", async () => {
     expect((await post({ ...family, source: "instagram" })).status).toBe(400);
     expect(h.calls).toHaveLength(0);
