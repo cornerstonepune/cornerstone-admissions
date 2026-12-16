@@ -15,7 +15,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 ## Previous session (ADR 0056, Admit form opens on admit)
 - An admitted lead with no handover opens its Admit form at once. Needs the manual deploy to reach live.
 
-## Older (ADR 0054 amendments 3-4)- Live needs, in order: migration 135 on the hosted DB (hand-applied, record in schema_migrations), then the manual deploy.
+## Older (ADR 0054 amendments 3-4)
+- Live needs, in order: migration 135 on the hosted DB (hand-applied, record in schema_migrations), then the manual deploy.
 
 ## Open
 - Fees for a new child: since console ADR 0230 (PR 1599, live 14 Dec) the console raises them at the handover.
