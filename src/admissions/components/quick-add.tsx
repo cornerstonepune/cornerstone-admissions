@@ -67,7 +67,7 @@ export function QuickAdd({ sources, added }: { sources: { key: string; label: st
       <PageHead
         eyebrow={`New lead · You added ${added.length} today`}
         title="Add a family"
-        purpose="Someone walked in or phoned? Note them here. The admissions office calls them back."
+        purpose="Someone walked in, phoned or was referred? Note them here. The admissions office calls them back."
       />
       <form
         onSubmit={submit}

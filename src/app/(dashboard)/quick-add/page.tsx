@@ -1,4 +1,4 @@
-// S-quick-add (M4, #67): the form, the two sources staff pick from (their names from Admissions settings), and the
+// S-quick-add (M4, #67): the form, the sources staff pick from (ADR 0057) (their names from Admissions settings), and the
 // leads this member opened today (the deal's author is whoever saved it).
 import { getCurrentAccount } from "@/lib/auth/account";
 import { QuickAdd, type AddedToday } from "@/admissions/components/quick-add";

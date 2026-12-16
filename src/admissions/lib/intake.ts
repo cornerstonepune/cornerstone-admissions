@@ -64,8 +64,9 @@ export const sourceCode = (text: string | null | undefined): string | null =>
 export const waLink = (number: string, tag: string) =>
   `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(prefilledText(tag))}`;
 
-/** The two ways a family reaches staff (S-quick-add), as source tags. */
-export const QUICK_ADD_SOURCES = ["walk_in", "phone_call"] as const;
+/** The ways a family reaches staff (S-quick-add), as source tags. Referral card so a referred family is not saved as a
+ * walk-in (ADR 0057). */
+export const QUICK_ADD_SOURCES = ["walk_in", "phone_call", "referral_card"] as const;
 
 export interface IntakeInput {
   phone?: string | null; // any format; or
