@@ -1,6 +1,6 @@
 // ADR 0055 · The Admit form: what the console needs, prefilled from the lead and checked before anything is sent.
 import { describe, expect, it } from "vitest";
-import { admitYears, consoleBody, parseAdmitForm, prefill, splitName, type AdmitForm } from "./admit-form";
+import { admitYears, consoleBody, parseAdmitForm, prefill, splitName, yearOf, type AdmitForm } from "./admit-form";
 
 const DEC = new Date("2026-12-12T10:00:00+05:30");
 const good: AdmitForm = {
@@ -23,6 +23,30 @@ describe("the Admit form", () => {
   it("splits a name on its last word and leaves a one-word name's surname to staff", () => {
     expect(splitName("Aarav Kumar Shah")).toEqual({ first: "Aarav Kumar", last: "Shah" });
     expect(splitName("Aarav")).toEqual({ first: "Aarav", last: "" });
+    expect(splitName("Swapnil Singh(old parent)")).toEqual({ first: "Swapnil", last: "Singh" });
+  });
+
+  it("reads the school year from a joining date: January is still this year", () => {
+    expect(yearOf("2027-01-04")).toEqual("2026-27");
+    expect(yearOf("2027-03-31")).toEqual("2026-27");
+    expect(yearOf("2027-04-01")).toEqual("2027-28");
+    expect(yearOf("2027-06-15")).toEqual("2027-28");
+  });
+
+  it("refuses a joining date outside the school year picked (Anvit, 21 Dec 2026: joins 4 Jan, sent as 2027-28)", () => {
+    const got = parse({ year: "2027-28", grade: "K1", campus: "Gurukul", joins_on: "2027-01-04" });
+    expect("error" in got && got.error).toMatch(/falls in 2026-27, not 2027-28/);
+    expect(parse({ year: "2026-27", grade: "K1", campus: "Gurukul", joins_on: "2027-01-04" })).toHaveProperty("form");
+    expect(parse({ joins_on: "2018-11-14" })).toHaveProperty("error"); // a birthday typed as the joining date
+  });
+
+  it("prefills a daycare-only child for this school year (Mahika, 21 Dec 2026)", () => {
+    const f = prefill(
+      { child_name: "Mahika", child_dob: "2025-11-13", grade: "Daycare", daycare: false, campus: { label: "Neev" }, deal: { contact: { name: "Swapnil Singh(old parent)", phone: "919585549867", email: null } } },
+      DEC,
+    );
+    expect(f).toMatchObject({ year: "2026-27", grade: "Daycare", daycare: true });
+    expect(f.parents[0]).toMatchObject({ first: "Swapnil", last: "Singh" });
   });
 
   it("prefills from the lead: next year, the school's grade, daycare, campus, the parent with the child's surname", () => {

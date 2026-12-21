@@ -6,8 +6,11 @@ import { Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { GRADES } from "@/admissions/lib/grades";
-import { admitYears, CAMPUSES, NEEDS_CAMPUS, parseAdmitForm, prefill, type AdmitForm, type AdmitParent } from "@/admissions/lib/admit-form";
+import { admitYears, CAMPUSES, NEEDS_CAMPUS, parseAdmitForm, prefill, yearOf, type AdmitForm, type AdmitParent } from "@/admissions/lib/admit-form";
+
 import { StatusChip } from "./parts";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const field =
   "min-h-11 w-full rounded-[var(--radius-control)] border border-input bg-background px-2 text-label text-foreground";
@@ -195,7 +198,12 @@ function AdmitFormFields({
             ))}
           </select>,
         )}
-        {box("admit-joins", "Joining date (optional)", <input id="admit-joins" type="date" value={form.joins_on} onChange={(e) => setForm({ ...form, joins_on: e.target.value })} className={field} />)}
+        {box("admit-joins", "Joining date (optional)", <input id="admit-joins" type="date" value={form.joins_on} onChange={(e) => {
+              // the date decides the school year: 4 Jan 2027 is 2026-27, never next year's
+              const joins_on = e.target.value;
+              const y = DAY.test(joins_on) ? yearOf(joins_on) : "";
+              setForm({ ...form, joins_on, year: admitYears().includes(y) ? y : form.year });
+            }} className={field} />)}
         {form.grade !== "Daycare" ? (
           <label className="flex min-h-[var(--tap)] items-center gap-2 text-label font-semibold">
             <input type="checkbox" checked={form.daycare} onChange={(e) => setForm({ ...form, daycare: e.target.checked })} />

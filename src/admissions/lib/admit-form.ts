@@ -44,9 +44,15 @@ export function admitYears(day: Date = new Date()): [string, string] {
   return [label(start), label(start + 1)];
 }
 
-/** Last word is the surname: "Aarav Kumar Shah" → Aarav Kumar / Shah. One word leaves the surname for staff to fill. */
+/** The school year (April to March) a yyyy-mm-dd day falls in: "2027-01-04" → "2026-27". */
+export function yearOf(day: string): string {
+  return admitYears(new Date(`${day}T12:00:00`))[0];
+}
+
+/** Last word is the surname: "Aarav Kumar Shah" → Aarav Kumar / Shah. One word leaves the surname for staff to fill.
+ *  A note in brackets is the staff's, not the name: "Swapnil Singh(old parent)" → Swapnil / Singh. */
 export function splitName(full: string | null | undefined): { first: string; last: string } {
-  const words = (full ?? "").trim().split(/\s+/).filter(Boolean);
+  const words = (full ?? "").replace(/\([^)]*\)?/g, " ").trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return { first: words[0] ?? "", last: "" };
   return { first: words.slice(0, -1).join(" "), last: words[words.length - 1] };
 }
@@ -68,10 +74,11 @@ export function prefill(lead: LeadLike, day: Date = new Date()): AdmitForm {
   const campus = lead.campus?.label ?? "";
   return {
     child: { ...child, birthday: lead.child_dob ?? "" },
-    year: admitYears(day)[1],
+    // daycare runs all year, so a daycare-only child joins this year; a grade place is usually for the next
+    year: admitYears(day)[grade === "Daycare" ? 0 : 1],
     grade: grade ?? "PG",
     campus: (CAMPUSES as readonly string[]).includes(campus) ? campus : "",
-    daycare: daycare || lead.daycare,
+    daycare: grade === "Daycare" || daycare || lead.daycare,
     joins_on: "",
     parents: [
       {
@@ -103,7 +110,9 @@ export function parseAdmitForm(raw: unknown, day: Date = new Date()): { form: Ad
   if (campus && !(CAMPUSES as readonly string[]).includes(campus)) return { error: "Pick Neev or Gurukul." };
   if (NEEDS_CAMPUS.includes(grade) && !campus) return { error: `${grade} runs at both campuses: pick one.` };
   const joins_on = str(b.joins_on, 10);
-  if (joins_on && !DATE.test(joins_on)) return { error: "The joining date is not a date." };
+  if (joins_on && (!DATE.test(joins_on) || Number.isNaN(Date.parse(joins_on)))) return { error: "The joining date is not a date." };
+  if (joins_on && yearOf(joins_on) !== year)
+    return { error: `The joining date falls in ${yearOf(joins_on)}, not ${year}. Pick the school year the date is in, or change the date.` };
   const list = Array.isArray(b.parents) ? b.parents.slice(0, 3) : [];
   const parents = list
     .map((p) => {
