@@ -2,6 +2,7 @@
 // list the screen shows. Pure: the API route reads the rows with the caller's RLS client and this turns them into the
 // lists, worst first. "Today" is the day in India.
 import { gradeLabel } from "./grades";
+import { MEETING_KINDS, type MeetingKind } from "./meetings";
 import { isStuck, stuckAfterByStage, type AlertSetting } from "./pipeline";
 
 const HOUR = 3_600_000;
@@ -39,6 +40,8 @@ export interface CallTask {
   done_at: string | null;
   outcome: string | null;
   notes: string | null;
+  created_at?: string;
+  created_by?: string | null; // null: a rule or a missed booking made it, not a person
   rule: { label: string } | null;
   lead: LeadName;
 }
@@ -48,6 +51,9 @@ export interface VisitRow {
   lead_id: string;
   starts_at: string;
   status: string;
+  kind?: MeetingKind;
+  created_at?: string;
+  created_by?: string | null; // null: the family booked it on Cal.com
   campus: { label: string } | null;
   lead: LeadName;
 }
@@ -94,7 +100,8 @@ export interface DoneRow {
 /** What to do for a family on the Do next list (GLOSSARY). */
 export type Verb = "Reply" | "Call" | "Email" | "Nudge";
 /** wrote = the parent wrote last and nobody answered; untouched = a new lead past the Settings hours (GLOSSARY). */
-export type NextKind = "wrote" | "overdue" | "untouched" | "due" | "stuck";
+/** soon = a follow-up staff set earlier is tomorrow (ADR 0060). */
+export type NextKind = "wrote" | "overdue" | "untouched" | "due" | "soon" | "stuck";
 
 export interface NextRow {
   key: string;
@@ -136,15 +143,39 @@ export function age(msAgo: number): string {
   return `${Math.floor(msAgo / DAY)} d`;
 }
 
-const TIER: Record<NextKind, number> = { wrote: 0, overdue: 1, untouched: 2, due: 3, stuck: 4 };
+const TIER: Record<NextKind, number> = { wrote: 0, overdue: 1, untouched: 2, due: 3, soon: 4, stuck: 5 };
 
 /** Do next, most urgent first (ADR 0043): parent wrote with no reply, overdue tasks, untouched new leads, tasks due
- * today, stuck. Within each, by `order`. A family shows once, at its most urgent row. */
+ * today, follow-ups tomorrow, stuck. Within each, by `order`. A family shows once, at its most urgent row. */
 export function rankNext(rows: NextRow[]): NextRow[] {
   const seen = new Set<string>();
   return [...rows]
     .sort((a, b) => TIER[a.kind] - TIER[b.kind] || a.order - b.order)
     .filter((r) => !seen.has(r.leadId) && Boolean(seen.add(r.leadId)));
+}
+
+/** A date staff set to come back to a family: a meeting they booked or a task they wrote, today or later (ADR 0060). */
+interface FollowUpDate {
+  id: string;
+  at: number;
+  recorded: number;
+  meeting: MeetingKind | null; // null for a task
+  notes: string | null;
+}
+
+/** Each lead's follow-up dates still ahead (today included), earliest first. */
+function followUpDates(input: TodayInput, start: number): Map<string, FollowUpDate[]> {
+  const out = new Map<string, FollowUpDate[]>();
+  const add = (leadId: string, f: FollowUpDate) => out.set(leadId, [...(out.get(leadId) ?? []), f].sort((a, b) => a.at - b.at));
+  for (const v of input.visits) {
+    if (v.status === "booked" && v.created_by && ms(v.starts_at) >= start)
+      add(v.lead_id, { id: v.id, at: ms(v.starts_at), recorded: ms(v.created_at), meeting: v.kind ?? "campus", notes: null });
+  }
+  for (const c of input.tasks) {
+    if (!c.done_at && c.created_by && ms(c.due_at) >= start)
+      add(c.lead_id, { id: c.id, at: ms(c.due_at), recorded: ms(c.created_at), meeting: null, notes: c.notes });
+  }
+  return out;
 }
 
 export function buildToday(input: TodayInput, now: Date = new Date()): Today {
@@ -155,6 +186,7 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
   const threshold = input.alerts.find((a) => a.key === "untouched")?.value.threshold;
   const untouchedHours = typeof threshold === "number" ? threshold : null;
   const open = new Map(input.leads.map((l) => [l.id, l]));
+  const followUps = followUpDates(input, start);
 
   const untouched: CallRow[] = [];
   const stuck: StuckRow[] = [];
@@ -176,6 +208,7 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
       latest(l.lead_stage_history.filter((h) => h.moved_by).map((h) => h.entered_at)),
       latest(l.lead_activity.filter((a) => a.kind === "call_task").map((a) => a.done_at)),
       latest(convs.map((c) => c.last_reply_at)),
+      ...(followUps.get(l.id) ?? []).map((f) => f.recorded),
     );
     const waiting = lastAction < waitingSince;
     const over = untouchedHours != null && t - waitingSince > untouchedHours * HOUR;
@@ -201,17 +234,41 @@ export function buildToday(input: TodayInput, now: Date = new Date()): Today {
     }
 
     const limit = stuckAfter[l.deal?.stage_id ?? ""];
-    if (isStuck(l.days_in_stage, limit)) {
+    // A family with a follow-up date ahead isn't stuck: it comes back the day before, then on the day (ADR 0060).
+    if (isStuck(l.days_in_stage, limit) && !followUps.has(l.id)) {
       const days = l.days_in_stage!;
       stuck.push({ leadId: l.id, family: who.family, stage, days, limit });
       next.push({ ...who, key: `s-${l.id}`, kind: "stuck", verb: "Nudge", line: `Stuck ${days} d in ${stage}`, late: false, chip: `${days - limit} d over`, order: limit - days });
     }
   }
+  for (const [leadId, dates] of followUps) {
+    const l = open.get(leadId);
+    if (!l) continue;
+    const who = { leadId, family: familyOf(l), parent: l.contact?.name ?? "" };
+    const calledToday = l.lead_activity.some((a) => a.kind === "call_task" && ms(a.done_at) >= start);
+    for (const f of dates) {
+      if (f.at < end) {
+        // Today: a task has its own row below and a visit or video call is on the visits strip; a phone call is a call.
+        if (f.meeting === "phone" && !calledToday)
+          next.push({ ...who, key: `m-${f.id}`, kind: "due", verb: "Call", line: "Phone call today", late: false, chip: null, dueAt: iso(f.at)!, order: f.at });
+      } else if (f.at < end + DAY && f.recorded < start) {
+        // Tomorrow: the reminder. Not for a date set only today, which staff have just dealt with.
+        const line = f.meeting ? `${MEETING_KINDS[f.meeting]} tomorrow` : `Tomorrow: ${f.notes || "call back"}`;
+        next.push({ ...who, key: `t-${f.id}`, kind: "soon", verb: f.meeting ? "Call" : verbFor(f.notes), line, late: false, chip: "Tomorrow", dueAt: iso(f.at)!, order: f.at });
+      }
+    }
+  }
   untouched.sort((a, b) => b.hours! - a.hours!);
   stuck.sort((a, b) => b.days - b.limit - (a.days - a.limit));
 
+  // A follow-up date replaces what was already due when staff set it, until its day is over. A task written with it or after it, or one
+  // that falls due on a later day than it was set, still shows on its own day.
+  const replaced = (c: CallTask) =>
+    (followUps.get(c.lead_id) ?? []).some(
+      (f) => f.id !== c.id && ms(c.created_at) < f.recorded && ms(c.due_at) < dayBounds(new Date(f.recorded)).end,
+    );
   const openTasks = input.tasks
-    .filter((c) => !c.done_at && ms(c.due_at) < end && open.has(c.lead_id))
+    .filter((c) => !c.done_at && ms(c.due_at) < end && open.has(c.lead_id) && !replaced(c))
     .sort((a, b) => ms(a.due_at) - ms(b.due_at));
   // A family shows once: an untouched lead's call tasks wait behind its untouched row.
   const shown = new Set(untouched.map((r) => r.leadId));

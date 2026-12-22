@@ -4,14 +4,15 @@ import { buildToday, dayBounds, type TodayInput } from "@/admissions/lib/today";
 
 /**
  * GET /api/admissions/today — the Today list (S-today): untouched leads and call tasks due (worst first), today's
- * visits, stuck leads, and calls logged today. Any member; RLS scopes every read to the caller's account.
+ * visits, stuck leads, and calls logged today. Visits are read from today on: a later one staff booked keeps its
+ * family off the list until the day before (ADR 0060). Any member; RLS scopes every read to the caller's account.
  * shortcut: reads every open lead in one request (PostgREST's row cap, 1000 by default); page it past that.
  */
 export async function GET() {
   try {
     const { supabase } = await requireRole("viewer");
     const now = new Date();
-    const { start, end } = dayBounds(now);
+    const { start } = dayBounds(now);
     const startIso = new Date(start).toISOString();
 
     const [leads, tasks, visits, alerts, stages] = await Promise.all([
@@ -26,14 +27,13 @@ export async function GET() {
         .is("admitted_at", null),
       supabase
         .from("lead_activity")
-        .select("id, lead_id, due_at, done_at, outcome, notes, rule:admissions_settings(label), lead:leads(child_name, grade)")
+        .select("id, lead_id, due_at, done_at, outcome, notes, created_at, created_by, rule:admissions_settings(label), lead:leads(child_name, grade)")
         .eq("kind", "call_task")
         .or(`done_at.is.null,done_at.gte.${startIso}`),
       supabase
         .from("visits")
-        .select("id, lead_id, starts_at, status, campus:admissions_settings(label), lead:leads(child_name, grade)")
-        .gte("starts_at", startIso)
-        .lt("starts_at", new Date(end).toISOString()),
+        .select("id, lead_id, starts_at, status, kind, created_at, created_by, campus:admissions_settings(label), lead:leads(child_name, grade)")
+        .gte("starts_at", startIso),
       supabase.from("admissions_settings").select("key, value").eq("kind", "alert").eq("active", true),
       supabase.from("pipeline_stages").select("id, name"),
     ]);

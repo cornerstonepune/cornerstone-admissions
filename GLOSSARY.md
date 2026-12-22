@@ -96,6 +96,11 @@ yet), Call or Email (a call task, or an untouched new lead), Nudge (stuck). Each
 as four cards by verb: Reply to parents, Calls, Emails to send, Stuck (ADR 0045).
 _Avoid_: inbox, queue
 
+**Follow-up date**:
+The day staff set to come back to a family: a meeting they booked or a task they wrote. Until the day before, the
+family is off the Do next list, unless the parent writes (ADR 0060).
+_Avoid_: snooze
+
 **Call task**:
 A call someone must make for a lead, created by a follow-up rule or a parent's reply; holds the call log once made.
 _Avoid_: reminder, to-do
