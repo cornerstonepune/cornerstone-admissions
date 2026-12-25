@@ -2,10 +2,14 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-22 · **By:** Follow-up date takes a family off Today (ADR 0060) · **Model:** Opus 5.6
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-afbvnn
+**Updated:** 2026-12-25 · **By:** Library updates merged together · **Model:** Opus 5.6
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-2yys4r
 
 ## State
+- Five Dependabot updates in one PR (tailwind-merge, shadcn, next-intl, lucide-react, postgres/prettier). Replaces 150, 151, 152,
+  153, 158. No screen or data change. Needs the manual deploy.
+
+## Previous session (ADR 0060, Follow-up date)
 - ADR 0060: a meeting staff book or a task they write for a later day takes the family off Today until the day before
   (a "Tomorrow" row), then the day itself. A parent's new message still shows at once. No migration. Needs the manual deploy.
 
