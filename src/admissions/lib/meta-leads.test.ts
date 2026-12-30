@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   row: {} as Record<string, unknown>,
   approved: true,
   replyFree: true,
+  lastError: null as string | null,
   writes: [] as { table: string; op: string; row: unknown }[],
   intake: vi.fn(),
   send: vi.fn(),
@@ -16,11 +17,12 @@ vi.mock("@/lib/automations/admin-client", () => ({
     rpc: async (fn: string) => ({ data: fn === "claim_meta_leads" ? [h.row] : h.replyFree, error: null }),
     from: (table: string) => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "limit", "single"]) q[m] = () => q;
+      for (const m of ["select", "eq", "is", "not", "order", "limit", "single"]) q[m] = () => q;
       for (const op of ["insert", "update", "upsert"]) q[op] = (row: unknown) => (h.writes.push({ table, op, row }), q);
       const data: Record<string, unknown> = {
         accounts: { owner_user_id: "owner" },
         profiles: [{ user_id: "lakshmi" }],
+        meta_leads: [{ reply_error: h.lastError }],
         message_templates: h.approved ? [{ id: "t" }] : [],
       };
       q.then = (resolve: (v: unknown) => void) => resolve({ data: data[table] ?? null, error: null });
@@ -33,7 +35,7 @@ vi.mock("./intake", async (real) => ({ ...(await real<typeof import("./intake")>
 
 import { metaLeadsConfig, readAdForm, readLeadgen, runMetaLeads } from "./meta-leads";
 
-const CFG = { token: "tok", pageId: "77", accountId: "acc" };
+const CFG = { token: "EAAsecret", pageId: "77", accountId: "acc" };
 const FORM = [
   { name: "full_name", values: ["Asha Test"] },
   { name: "phone_number", values: ["+919800000001"] },
@@ -48,6 +50,7 @@ const wrote = (table: string) => h.writes.filter((w) => w.table === table).map((
 beforeEach(() => {
   h.writes = [];
   h.approved = h.replyFree = true;
+  h.lastError = null;
   h.row = { leadgen_id: "1", account_id: "acc", tries: 1, contact_id: null, lead_id: null };
   h.intake.mockReset().mockResolvedValue({ contact_id: "c", lead_id: "l", created: true });
   h.send.mockReset().mockResolvedValue(true);
@@ -79,7 +82,7 @@ describe("readAdForm", () => {
         { name: "child's_date_of_birth", values: ["14/03/2022"] },
         { name: "city", values: ["Pune"] },
       ]),
-    ).toMatchObject({ phone: "+919800000001", parent: "Asha Test", child: "Mira", dob: "2022-03-14", grade: "grade 2", area: "Pune", email: "asha@example.com" });
+    ).toMatchObject({ phone: "+919800000001", parent: "Asha Test", child: "Mira", dob: "2022-03-14", grade: "grade 2", area: "Pune", answers: expect.stringContaining("email: Asha@Example.com") });
   });
   it("reads the school's live form: the grade band names the campus, and every answer is kept", () => {
     const live = (band: string) =>
@@ -94,7 +97,7 @@ describe("readAdForm", () => {
     expect(live("Grades 1–5").campus).toBe("gurukul");
     expect(live("grades_6_and_above.").campus).toBeUndefined();
     expect(live("Grades 1–5").answers).toBe(
-      "which grade are you applying for?: Grades 1–5; when are you planning admission?: next_year; where does your child study currently?: Test School",
+      "which grade are you applying for?: Grades 1–5; when are you planning admission?: next_year; where does your child study currently?: Test School; full name: Asha Test",
     );
   });
   it("prefers the WhatsApp number, and passes over a yes/no question that says WhatsApp", () => {
@@ -111,7 +114,7 @@ describe("runMetaLeads", () => {
   it("opens the enquiry as Instagram and Facebook, never changing a known family, and sends the template once", async () => {
     const fetched = meta();
     expect(await runMetaLeads("1", fetched, CFG)).toEqual({ done: 1, failed: 0 });
-    expect(String(fetched.mock.calls[0][0])).not.toContain("tok"); // the token never sits in an address
+    expect(String(fetched.mock.calls[0][0])).not.toContain("EAAsecret"); // the token never sits in an address
     expect(h.intake.mock.calls[0][2]).toMatchObject({ phone: "+919800000001", sources: ["insta_fb"], fill: false });
     expect(h.send).toHaveBeenCalledExactlyOnceWith(expect.anything(), { account_id: "acc", contact_id: "c", owner_id: "owner" }, "ad_enquiry_received");
     expect(wrote("meta_leads").at(-1)).toMatchObject({ status: "done", reply_error: null });
@@ -120,6 +123,16 @@ describe("runMetaLeads", () => {
     h.replyFree = false;
     await runMetaLeads("1", meta(), CFG);
     expect(h.send).not.toHaveBeenCalled();
+    expect(JSON.stringify(wrote("contact_notes"))).not.toContain("Please call");
+    h.lastError = "sending"; // that send was cut off: staff must know
+    await runMetaLeads("1", meta(), CFG);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
+  });
+  it("keeps the answers before it marks the family as done", async () => {
+    await runMetaLeads("1", meta(), CFG);
+    expect(h.writes.slice(0, 2).map((w) => w.table)).toEqual(["contact_notes", "meta_leads"]);
+    expect(wrote("contacts")).toEqual([]);
   });
   it("doesn't open or note the family again on a retry", async () => {
     h.row = { ...h.row, contact_id: "c", tries: 2 };
@@ -128,10 +141,11 @@ describe("runMetaLeads", () => {
     expect(wrote("contact_notes")).toEqual([]);
     expect(h.send).toHaveBeenCalledOnce();
   });
-  it("files a form older than a day without a message", async () => {
+  it("files a form older than a day with a note to call, not a message", async () => {
     await runMetaLeads("1", meta(FORM, "2026-01-01T00:00:00+0000"), CFG);
     expect(h.intake).toHaveBeenCalledOnce();
     expect(h.send).not.toHaveBeenCalled();
+    expect(JSON.stringify(wrote("contact_notes"))).toContain("more than a day");
   });
   it("leaves a note to call when the template isn't approved or WhatsApp refuses", async () => {
     h.approved = false;
@@ -150,13 +164,20 @@ describe("runMetaLeads", () => {
     expect(wrote("notifications")).toHaveLength(1);
     expect(wrote("meta_leads").at(-1)).toMatchObject({ status: "no_phone" });
   });
-  it("keeps a lead Meta won't give for later, and tells staff on the third try only", async () => {
+  it("keeps a lead Meta won't give for later, and tells staff on the third try and the last", async () => {
     expect(await runMetaLeads("1", meta(FORM, "", 401), CFG)).toEqual({ done: 0, failed: 1 });
     expect(wrote("meta_leads").at(-1)).toEqual({ status: "pending", last_error: "Meta 401: token expired" });
     expect(wrote("notifications")).toEqual([]);
     h.row.tries = 3;
     await runMetaLeads("1", meta(FORM, "", 401), CFG);
     expect(wrote("notifications")).toHaveLength(1);
+    h.row.tries = 93;
+    await runMetaLeads("1", meta(FORM, "", 401), CFG);
+    expect(JSON.stringify(wrote("notifications").at(-1))).toContain("stopped trying");
+  });
+  it("never keeps the token Meta quotes back", async () => {
+    await runMetaLeads("1", vi.fn(async () => Response.json({ error: { message: "Malformed access token EAAsecret" } }, { status: 400 })), CFG);
+    expect(wrote("meta_leads").at(-1)).toMatchObject({ last_error: "Meta 400: Malformed access token [token]" });
   });
   it("does nothing until it is set up", async () => {
     expect(metaLeadsConfig({ META_LEADS_TOKEN: "x" } as unknown as NodeJS.ProcessEnv)).toBeNull();

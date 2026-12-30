@@ -43,6 +43,10 @@ describe("POST", () => {
     await h.after[0]();
     expect(h.run).toHaveBeenCalledWith("9");
   });
+  it("reads a long id sent as a bare number without rounding it", async () => {
+    await post(BODY.replace('"9"', "99999999999999999"));
+    expect(h.store.mock.calls[0][2][0].leadgen_id).toBe("99999999999999999");
+  });
   it("refuses a wrong signature, and any request when the secret is missing", async () => {
     expect((await post(BODY, "guess")).status).toBe(401);
     vi.stubEnv("META_APP_SECRET", "");

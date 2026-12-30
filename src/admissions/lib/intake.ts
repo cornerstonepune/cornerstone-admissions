@@ -133,7 +133,7 @@ export async function intake(db: SupabaseClient, accountId: string, input: Intak
   if (error) throw error;
   // "Playgroup + Daycare" as the family wrote it: the grade above, and daycare on the lead (ADR 0053)
   const lead = data as IntakeResult;
-  if (splitDaycare(input.grade).daycare && lead?.lead_id) {
+  if (splitDaycare(input.grade).daycare && lead?.lead_id && (input.fill !== false || lead.created)) {
     const { error: e } = await db.from("leads").update({ daycare: true }).eq("id", lead.lead_id);
     if (e) throw e;
   }

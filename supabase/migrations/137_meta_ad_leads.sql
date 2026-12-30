@@ -12,7 +12,7 @@ CREATE TABLE public.meta_leads (
   contact_id  uuid REFERENCES public.contacts(id) ON DELETE SET NULL,
   lead_id     uuid REFERENCES public.leads(id) ON DELETE SET NULL,
   reply_at    timestamptz, -- set BEFORE the first WhatsApp goes out, so a crash can never send it twice
-  reply_error text,
+  reply_error text, -- why it did not go out; 'sending' until the send is known to have worked
   last_error  text,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -24,7 +24,7 @@ REVOKE ALL ON public.meta_leads FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.meta_leads TO service_role;
 
 -- Takes leads to work on, each by one worker at a time (the webhook and the 5-minute cron may both ask). A failed one
--- waits longer after each try (5 minutes more each time, up to 6 hours) for up to 60 tries, about two weeks; one whose worker died is
+-- waits longer after each try (5 minutes more each time, up to 6 hours) for up to 93 tries, about two weeks; one whose worker died is
 -- taken again after 10 minutes. p_leadgen_id: only that one.
 CREATE FUNCTION public.claim_meta_leads(p_leadgen_id text DEFAULT NULL, p_limit integer DEFAULT 10)
 RETURNS SETOF public.meta_leads
@@ -35,7 +35,7 @@ AS $$
   WHERE m.leadgen_id IN (
     SELECT leadgen_id FROM meta_leads
     WHERE (p_leadgen_id IS NULL OR leadgen_id = p_leadgen_id)
-      AND tries < 60
+      AND tries < 93
       AND ((status = 'pending' AND (claimed_at IS NULL OR claimed_at <= now() - least(tries * 5, 360) * interval '1 minute'))
         OR (status = 'working' AND claimed_at < now() - interval '10 minutes'))
     ORDER BY created_at LIMIT p_limit FOR UPDATE SKIP LOCKED)
@@ -60,7 +60,7 @@ BEGIN
   ) THEN
     RETURN false;
   END IF;
-  UPDATE meta_leads SET reply_at = now() WHERE leadgen_id = p_leadgen_id;
+  UPDATE meta_leads SET reply_at = now(), reply_error = 'sending' WHERE leadgen_id = p_leadgen_id;
   RETURN true;
 END $$;
 

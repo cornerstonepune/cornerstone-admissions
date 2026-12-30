@@ -4,13 +4,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { sendTemplate } from "./booking";
-import { AD_SOURCE, intake, isEmail, parseDob, phoneDigits } from "./intake";
+import { AD_SOURCE, intake, parseDob, phoneDigits } from "./intake";
 
 type Fetch = typeof fetch;
 const GRAPH = "https://graph.facebook.com/v27.0";
 /** The approved template sent first. Not approved in our template list = nothing is sent and the family gets a note. */
 export const AD_TEMPLATE = "ad_enquiry_received";
-/** "We've got your enquiry" days later is worse than nothing: older forms are filed without a message. */
+const MAX_TRIES = 93; // as claim_meta_leads (migration 137)
+/** "We've got your enquiry" days later is worse than nothing: older forms are filed with a note to call instead. */
 const REPLY_WITHIN_MS = 24 * 3600_000;
 
 export interface MetaLeadsConfig {
@@ -61,8 +62,7 @@ export interface AdForm {
   grade?: string;
   campus?: string; // the campus setting's tag, from the grade band the parent ticked
   area?: string;
-  email?: string;
-  answers: string; // every answer but the phone, email and parent's name, as the parent wrote it, for the note
+  answers: string; // every answer but the phone, as the parent wrote it, for the note (the only place an email goes)
 }
 
 /** Meta's field_data → our fields. Its own questions have fixed names (full_name, phone_number, city); the school's own
@@ -83,9 +83,7 @@ export function readAdForm(fieldData: unknown): AdForm {
   const phone = phones.find((f) => phoneDigits(f.value));
   const parts = [find(/^first name$/)?.value, find(/^last name$/)?.value].filter(Boolean).join(" ");
   const parent = find(/^full name$/)?.value ?? (parts || find(/parent|your name|^name$/, CHILD)?.value);
-  const email = find(/email/)?.value;
   const dobRaw = find(DOB)?.value;
-  const known = /^(full name|first name|last name|email)$/;
   const grade = find(GRADE, DOB)?.value.replace(/_/g, " ");
   // The form asks for a band ("Nursery - SKG", "Grades 1–5"), which is no single grade but does name the campus.
   const campus = /nursery|play ?group|\bpg\b|kg\b|\bk[12]\b/i.test(grade ?? "") ? "neev" : /^(grades?|class)? ?[1-5]\b/i.test(grade ?? "") ? "gurukul" : undefined;
@@ -97,8 +95,7 @@ export function readAdForm(fieldData: unknown): AdForm {
     grade,
     campus,
     area: find(/^city$|\barea\b|locality|where do you (live|stay)/)?.value.slice(0, 120),
-    email: email && isEmail(email) ? email.toLowerCase() : undefined,
-    answers: fields.filter((f) => f !== phone && !known.test(f.name)).map((f) => `${f.name}: ${f.value}`).join("; ").slice(0, 1500),
+    answers: fields.filter((f) => f !== phone).map((f) => `${f.name}: ${f.value}`).join("; ").slice(0, 1500),
   };
 }
 
@@ -186,24 +183,29 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
       fill: false, // anyone can type any number in an ad form: a family already with us is never changed
     });
     contactId = got.contact_id;
-    // Kept at once: a retry from here on never opens or notes the family again.
-    await must(db.from("meta_leads").update({ contact_id: contactId, lead_id: got.lead_id }).eq("leadgen_id", row.leadgen_id));
-    if (got.created && form.email) await must(db.from("contacts").update({ email: form.email }).eq("id", contactId).is("email", null));
+    // Before the row knows its family: a retry may then write this note twice, but never lose the answers.
     if (form.answers) await addNote(db, row.account_id, owner, contactId, `From the ad form, ${day}. ${form.answers}`);
+    await must(db.from("meta_leads").update({ contact_id: contactId, lead_id: got.lead_id }).eq("leadgen_id", row.leadgen_id));
   }
 
   const sentAt = Date.parse(String(lead.created_time ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-  if (Number.isNaN(sentAt) || Date.now() - sentAt > REPLY_WITHIN_MS) return { status: "done", reply_error: "Form older than a day: no message sent" };
-
+  const late = Number.isNaN(sentAt) || Date.now() - sentAt > REPLY_WITHIN_MS;
   const approved = await must(
     db.from("message_templates").select("id").eq("account_id", row.account_id).eq("name", AD_TEMPLATE).eq("status", "APPROVED").limit(1),
   );
-  let why: string | null = approved?.length ? null : `the template ${AD_TEMPLATE} is not approved yet`;
+  let why: string | null = late ? "the form reached us more than a day after it was sent" : approved?.length ? null : `the template ${AD_TEMPLATE} is not approved yet`;
   if (!why) {
     await openChat(db, row.account_id, owner, contactId);
-    if (!(await must(db.rpc("claim_meta_reply", { p_leadgen_id: row.leadgen_id })))) return { status: "done" }; // had it already
-    const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
-    if (!ok) why = "WhatsApp refused it";
+    if (await must(db.rpc("claim_meta_reply", { p_leadgen_id: row.leadgen_id }))) {
+      const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
+      if (!ok) why = "WhatsApp refused it";
+    } else {
+      // Had it already, unless that send failed or was cut off (the claim leaves reply_error set until it went out).
+      const last = await must(
+        db.from("meta_leads").select("reply_error").eq("contact_id", contactId).not("reply_at", "is", null).order("reply_at", { ascending: false }).limit(1),
+      );
+      if (last?.[0]?.reply_error) why = "an earlier try did not go through";
+    }
   }
   if (why) await addNote(db, row.account_id, owner, contactId, `The first WhatsApp to this family was not sent: ${why}. Please call them.`);
   return { status: "done", reply_error: why };
@@ -229,17 +231,18 @@ export async function runMetaLeads(leadgenId?: string, fetchImpl: Fetch = fetch,
         update = { ...(await work(db, row, cfg, fetchImpl)), last_error: null };
         run.done++;
       } catch (e) {
-        const why = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+        // Meta can quote a bad token back in its error: it must not reach the log or the table.
+        const why = (e instanceof Error ? e.message : String(e)).replaceAll(cfg.token, "[token]").slice(0, 500);
         console.error("[meta-leads] lead not finished:", row.leadgen_id, why);
         update = { status: "pending", last_error: why };
         run.failed++;
-        // Third try, about 15 minutes in: no longer a hiccup. Once, so a dead token doesn't flood the bell for one form.
-        if (row.tries === 3)
+        // Third try, about 15 minutes in: no longer a hiccup. And the last one, two weeks in.
+        if (row.tries === 3 || row.tries >= MAX_TRIES)
           await tellStaff(
             db,
             row.account_id,
-            "An ad form could not be read from Meta",
-            `We keep trying. Until then, see it in Meta Business Suite → Leads Centre (lead ${row.leadgen_id}).`,
+            row.tries >= MAX_TRIES ? "An ad form never reached the portal" : "An ad form could not be read from Meta",
+            `${row.tries >= MAX_TRIES ? "We have stopped trying." : "We keep trying."} See it in Meta Business Suite → Leads Centre (lead ${row.leadgen_id}).`,
           ).catch((err: unknown) => console.error("[meta-leads] couldn't tell staff:", err));
       }
       await must(db.from("meta_leads").update(update).eq("leadgen_id", row.leadgen_id));

@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   if (!cfg) return NextResponse.json({ error: "Not set up yet" }, { status: 503 }); // Meta tries again later
   let body: unknown;
   try {
-    body = JSON.parse(raw);
+    // Meta's ids can pass 2^53: a bare number would be rounded into someone else's, so it is read as text.
+    body = JSON.parse(raw.replace(/(:\s*)(\d{16,})(?=\s*[,}\]])/g, '$1"$2"'));
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }

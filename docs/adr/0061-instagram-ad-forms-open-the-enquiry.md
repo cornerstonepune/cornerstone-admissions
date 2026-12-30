@@ -11,9 +11,10 @@ in Meta's Leads Centre until someone called the next day; none reached the porta
   WhatsApp). Meta sends only the lead's id; it is stored in `meta_leads` (migration 137) before we answer, then the
   answers are read from Meta and go through the one door (`intake`), source **Instagram and Facebook** (`insta_fb`).
 - **A known family is never changed** by a form (anyone can type any number): it gets the repeat-enquiry note, as from the
-  website. Every answer is kept as a note. The grade band names the campus (Nursery–SKG Neev, Grades 1–5 Gurukul).
+  website. Every answer, an email included, is kept as a note only. The grade band names the campus (Nursery–SKG Neev, Grades 1–5 Gurukul).
 - **First WhatsApp:** the approved template `ad_enquiry_received`, once per form and once per family in 7 days. The send is
-  claimed before it goes out, so a crash loses a message rather than doubling it. Not sent for a form older than a day.
+  claimed before it goes out, so a crash loses a message rather than doubling it. A form older than a day gets a
+  "please call" note instead.
 - **Nothing is lost quietly:** the 5-minute cron retries for about two weeks (Meta keeps leads 90 days); a form with no
   usable phone, or not read by the third try, rings the bell; an unsent WhatsApp leaves a "please call" note.
 - **A chat opened from a click-to-WhatsApp ad** (Meta marks its first message with `referral`) is filed under the same

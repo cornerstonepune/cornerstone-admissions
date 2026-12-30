@@ -881,7 +881,7 @@ CREATE FUNCTION public.claim_meta_leads(p_leadgen_id text DEFAULT NULL::text, p_
   WHERE m.leadgen_id IN (
     SELECT leadgen_id FROM meta_leads
     WHERE (p_leadgen_id IS NULL OR leadgen_id = p_leadgen_id)
-      AND tries < 60
+      AND tries < 93
       AND ((status = 'pending' AND (claimed_at IS NULL OR claimed_at <= now() - least(tries * 5, 360) * interval '1 minute'))
         OR (status = 'working' AND claimed_at < now() - interval '10 minutes'))
     ORDER BY created_at LIMIT p_limit FOR UPDATE SKIP LOCKED)
@@ -908,7 +908,7 @@ BEGIN
   ) THEN
     RETURN false;
   END IF;
-  UPDATE meta_leads SET reply_at = now() WHERE leadgen_id = p_leadgen_id;
+  UPDATE meta_leads SET reply_at = now(), reply_error = 'sending' WHERE leadgen_id = p_leadgen_id;
   RETURN true;
 END $$;
 
