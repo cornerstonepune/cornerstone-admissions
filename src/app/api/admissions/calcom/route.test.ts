@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), send: vi.fn(), seen: [] as unknown[]
 vi.mock("@/lib/automations/admin-client", () => ({
   supabaseAdmin: () => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "limit"]) q[m] = () => q;
+    for (const m of ["select", "eq", "in", "limit"]) q[m] = () => q;
     q.from = (table: string) => ((q.table = table), q);
     q.maybeSingle = async () => ({ data: { id: "conv-1" }, error: null });
     // awaited queries: has this booking been seen (visits), and the approved template's language

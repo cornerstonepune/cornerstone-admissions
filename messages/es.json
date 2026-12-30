@@ -337,6 +337,7 @@
       "filterAll": "Todas",
       "filterUnread": "Sin leer",
       "filterWaiting": "Esperan respuesta",
+      "filterNoLead": "Sin lead todavía",
       "filterUnassigned": "Sin asignar",
       "filterExpiring": "Ventana a punto de cerrar",
       "filterOpen": "Abiertas",

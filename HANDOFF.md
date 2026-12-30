@@ -2,10 +2,16 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-25 · **By:** Library updates merged together · **Model:** Opus 5.6
-**Milestone:** M7 live for testing · **Branch:** claude/project-thread-2yys4r
+**Updated:** 2026-12-30 · **By:** Instagram ad forms · **Model:** Opus 5.6
+**Milestone:** M7 live for testing · **Branch:** claude/project-thread-2d3wux
 
-## State
+## State (ADR 0061, Instagram ad forms)
+- An Instagram/Facebook ad form opens an Inbox chat (no lead) and sends template `ad_enquiry_received` once. Staff press
+  Make this a lead in the chat; the button is in every chat with no lead. Inbox: Instagram tag, No lead yet filter.
+- Live needs, in order: migration 137 hand-applied, manual deploy, the template approved by Meta, docs/meta-ads-setup.md.
+- Unverified until then: that Meta lets the app read real leads with standard access (no app review).
+
+## Previous session (library updates)
 - Five Dependabot updates in one PR (tailwind-merge, shadcn, next-intl, lucide-react, postgres/prettier). Replaces 150, 151, 152,
   153, 158. No screen or data change. Needs the manual deploy.
 
@@ -27,9 +33,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 - Live data flag (not changed): Geet is at Admitted but notes say the family took Vibgyor; should be Lost. No console
   handover sent yet. Needs staff/Nimish.
 
-## Older (ADR 0054 amendments 3-4)
-- Live needs, in order: migration 135 on the hosted DB (hand-applied, record in schema_migrations), then the manual deploy.
-
 ## Open
+- Families who book on Cal.com and never wrote on WhatsApp get no visit confirmation or reminders (sendTemplate needs a chat).
 - Fees for a new child: since console ADR 0230 (PR 1599, live 14 Dec) the console raises them at the handover.
 - m5-booking "claims at most 50" DB test is flaky (pre-existing).

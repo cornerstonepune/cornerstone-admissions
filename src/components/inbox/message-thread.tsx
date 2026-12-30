@@ -133,6 +133,8 @@ interface MessageThreadProps {
   extraItems?: ThreadExtra[];
   /** Admissions (ADR 0054): shown above the composer (the WhatsApp / Email choice). */
   composerHeader?: React.ReactNode;
+  /** Admissions (ADR 0061): a bar under the header (this chat has no lead yet). */
+  notice?: React.ReactNode;
   /** Admissions (ADR 0054): replaces the WhatsApp composer when set (replying by email). */
   composer?: React.ReactNode;
 }
@@ -205,6 +207,7 @@ export function MessageThread({
   onToggleContactPanel,
   extraItems,
   composerHeader,
+  notice,
   composer,
 }: MessageThreadProps) {
   const t = useTranslations("Inbox.messageThread");
@@ -1218,6 +1221,7 @@ export function MessageThread({
           </DropdownMenu>
         </div>
       </div>
+      {notice}
 
       {/* Messages Area */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">

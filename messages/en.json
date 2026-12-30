@@ -337,6 +337,7 @@
       "filterAll": "All",
       "filterUnread": "Unread",
       "filterWaiting": "Waiting for reply",
+      "filterNoLead": "No lead yet",
       "filterUnassigned": "Unassigned",
       "filterExpiring": "Reply window closing",
       "filterOpen": "Open",

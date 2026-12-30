@@ -343,6 +343,8 @@ export interface DispatchInboundInput {
   contactId: string;
   conversationId: string;
   message: ParsedInbound;
+  /** Admissions (ADR 0061): the chat was opened from an Instagram or Facebook ad. */
+  fromAd?: boolean;
 }
 
 export interface DispatchInboundResult {

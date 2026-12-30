@@ -1,9 +1,11 @@
+import { needsLead } from "@/admissions/lib/ad-enquiry";
 import type { Conversation, ConversationStatus } from "@/types";
 
 export const INBOX_FILTERS = [
   "all",
   "unread",
   "waiting",
+  "no_lead",
   "unassigned",
   "expiring",
   "open",
@@ -21,6 +23,9 @@ export function parseInboxFilter(raw: string | null | undefined): InboxFilter {
     ? (raw as InboxFilter)
     : "all";
 }
+
+/** Admissions (ADR 0061): this chat's family has no lead. False until the contact and its leads have loaded. */
+export const hasNoLead = (c: Conversation): boolean => Boolean(c.contact?.lead_marks && needsLead(c.ad_enquiry, c.contact.lead_marks));
 
 export function isAwaitingReply(c: Conversation): boolean {
   if (c.status === "closed" || !c.last_inbound_at) return false;
@@ -50,6 +55,8 @@ export function applyInboxFilter(
       return conversations.filter((c) => c.unread_count > 0);
     case "waiting":
       return conversations.filter(isAwaitingReply).sort(byOldestInbound);
+    case "no_lead":
+      return conversations.filter(hasNoLead);
     case "expiring":
       return conversations.filter((c) => isWindowClosing(c, now)).sort(byOldestInbound);
     case "unassigned":

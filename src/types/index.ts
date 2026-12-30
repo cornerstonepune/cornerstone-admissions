@@ -1,3 +1,4 @@
+import type { AdEnquiry, LeadMark } from "@/admissions/lib/ad-enquiry";
 import type { AccountRole } from "@/lib/auth/roles";
 import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
 
@@ -128,6 +129,8 @@ export interface Contact {
   tags?: Tag[];
   /** Admissions: the family's child (newest lead), when the Inbox's select loaded it. Display only. */
   child_name?: string | null;
+  /** Admissions: the family's leads, newest first or not, when the Inbox's select loaded them (see needsLead). */
+  lead_marks?: LeadMark[];
 }
 
 export interface Tag {
@@ -187,6 +190,8 @@ export interface Conversation {
   created_at: string;
   updated_at: string;
   contact?: Contact;
+  /** Admissions (ADR 0061): the Instagram or Facebook ad form behind this chat. */
+  ad_enquiry?: AdEnquiry | null;
   /**
    * AI auto-reply state for this thread (migration 029 + 033):
    *  - `ai_autoreply_disabled` — the bot is paused here (a human took
@@ -205,7 +210,7 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned' | 'repeat_family';
+export type NotificationType = 'conversation_assigned' | 'repeat_family' | 'ad_form_problem' | 'call_back';
 
 export interface Notification {
   id: string;
