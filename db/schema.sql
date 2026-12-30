@@ -841,6 +841,78 @@ CREATE FUNCTION public.claim_due_follow_ups(p_now timestamp with time zone DEFAU
 $$;
 
 
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: meta_leads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.meta_leads (
+    leadgen_id text NOT NULL,
+    account_id uuid NOT NULL,
+    form_id text,
+    ad_id text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    tries integer DEFAULT 0 NOT NULL,
+    claimed_at timestamp with time zone,
+    contact_id uuid,
+    lead_id uuid,
+    reply_at timestamp with time zone,
+    reply_error text,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT meta_leads_leadgen_id_check CHECK ((leadgen_id ~ '^[0-9]{1,30}$'::text)),
+    CONSTRAINT meta_leads_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'working'::text, 'done'::text, 'no_phone'::text]))),
+    CONSTRAINT meta_leads_tries_check CHECK ((tries >= 0))
+);
+
+
+--
+-- Name: claim_meta_leads(text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.claim_meta_leads(p_leadgen_id text DEFAULT NULL::text, p_limit integer DEFAULT 10) RETURNS SETOF public.meta_leads
+    LANGUAGE sql
+    SET search_path TO 'public'
+    AS $$
+  UPDATE meta_leads m SET status = 'working', tries = m.tries + 1, claimed_at = now()
+  WHERE m.leadgen_id IN (
+    SELECT leadgen_id FROM meta_leads
+    WHERE (p_leadgen_id IS NULL OR leadgen_id = p_leadgen_id)
+      AND tries < 60
+      AND ((status = 'pending' AND (claimed_at IS NULL OR claimed_at <= now() - least(tries * 5, 360) * interval '1 minute'))
+        OR (status = 'working' AND claimed_at < now() - interval '10 minutes'))
+    ORDER BY created_at LIMIT p_limit FOR UPDATE SKIP LOCKED)
+  RETURNING m.*;
+$$;
+
+
+--
+-- Name: claim_meta_reply(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.claim_meta_reply(p_leadgen_id text) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  v_contact uuid;
+BEGIN
+  SELECT c.id INTO v_contact FROM contacts c JOIN meta_leads m ON m.contact_id = c.id
+    WHERE m.leadgen_id = p_leadgen_id FOR UPDATE OF c;
+  IF v_contact IS NULL OR EXISTS (
+    SELECT 1 FROM meta_leads WHERE contact_id = v_contact AND reply_at IS NOT NULL
+      AND (leadgen_id = p_leadgen_id OR reply_at > now() - interval '7 days')
+  ) THEN
+    RETURN false;
+  END IF;
+  UPDATE meta_leads SET reply_at = now() WHERE leadgen_id = p_leadgen_id;
+  RETURN true;
+END $$;
+
+
 --
 -- Name: claim_visit_reminders(timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -1452,10 +1524,6 @@ BEGIN
 END;
 $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 --
 -- Name: leads; Type: TABLE; Schema: public; Owner: -
@@ -4102,7 +4170,7 @@ CREATE TABLE public.notifications (
     body text,
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notifications_type_check CHECK ((type = ANY (ARRAY['conversation_assigned'::text, 'repeat_family'::text])))
+    CONSTRAINT notifications_type_check CHECK ((type = ANY (ARRAY['conversation_assigned'::text, 'repeat_family'::text, 'ad_form_problem'::text])))
 );
 
 ALTER TABLE ONLY public.notifications REPLICA IDENTITY FULL;
@@ -4648,6 +4716,14 @@ ALTER TABLE ONLY public.message_templates
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: meta_leads meta_leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.meta_leads
+    ADD CONSTRAINT meta_leads_pkey PRIMARY KEY (leadgen_id);
 
 
 --
@@ -5451,6 +5527,20 @@ CREATE INDEX member_presence_account_idx ON public.member_presence USING btree (
 --
 
 CREATE UNIQUE INDEX message_templates_account_name_language_key ON public.message_templates USING btree (account_id, name, language);
+
+
+--
+-- Name: meta_leads_contact_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX meta_leads_contact_idx ON public.meta_leads USING btree (contact_id, reply_at);
+
+
+--
+-- Name: meta_leads_open_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX meta_leads_open_idx ON public.meta_leads USING btree (claimed_at) WHERE (status = ANY (ARRAY['pending'::text, 'working'::text]));
 
 
 --
@@ -6598,6 +6688,30 @@ ALTER TABLE ONLY public.messages
 
 
 --
+-- Name: meta_leads meta_leads_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.meta_leads
+    ADD CONSTRAINT meta_leads_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: meta_leads meta_leads_contact_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.meta_leads
+    ADD CONSTRAINT meta_leads_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: meta_leads meta_leads_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.meta_leads
+    ADD CONSTRAINT meta_leads_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
+
+
+--
 -- Name: notifications notifications_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7729,6 +7843,12 @@ CREATE POLICY messages_select ON public.messages FOR SELECT USING ((EXISTS ( SEL
    FROM public.conversations c
   WHERE ((c.id = messages.conversation_id) AND public.is_account_member(c.account_id)))));
 
+
+--
+-- Name: meta_leads; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.meta_leads ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: notifications; Type: ROW SECURITY; Schema: public; Owner: -

@@ -97,6 +97,8 @@ interface WhatsAppMessage {
    * payload and mirrors the label into it).
    */
   button?: { text?: string; payload?: string }
+  /** On the first message of a chat opened from an ad or post (click-to-WhatsApp). */
+  referral?: { source_type?: string; source_id?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
   /**
@@ -847,6 +849,7 @@ async function processMessage(
             meta_message_id: message.id,
           },
     isFirstInboundMessage,
+    fromAd: message.referral?.source_type === 'ad',
   })
   const flowConsumed = flowResult.consumed
 

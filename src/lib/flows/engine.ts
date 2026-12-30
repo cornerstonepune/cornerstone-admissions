@@ -33,7 +33,7 @@
  */
 
 import { supabaseAdmin } from "./admin-client";
-import { intakeFromWhatsApp, sourceCode } from "@/admissions/lib/intake";
+import { AD_SOURCE, intakeFromWhatsApp, sourceCode } from "@/admissions/lib/intake";
 import {
   engineSendInteractiveButtons,
   engineSendInteractiveList,
@@ -994,14 +994,16 @@ export async function dispatchInboundToFlows(
   const text = input.message.kind === "text" ? input.message.text : input.message.reply_title;
   // Admissions: a scanned QR or source link (its code in the text) starts the welcome flow again, as a first message
   // does, ending any chat in progress.
-  const restart = sourceCode(text) !== null;
+  // So does a chat opened from an Instagram or Facebook ad, which carries no code (ADR 0061).
+  const source = sourceCode(text) ?? (input.fromAd ? AD_SOURCE : null);
+  const restart = source !== null;
   const result = await dispatchToRuns({ ...input, isFirstInboundMessage: input.isFirstInboundMessage || restart, restart });
   // Admissions one door (M4, #67): every inbound opens or reuses the parent's lead, with the source from a QR code in
   // the text and the welcome flow's answers. After the run, so this message's answer is already in its vars.
   await intakeFromWhatsApp(supabaseAdmin(), {
     accountId: input.accountId,
     contactId: input.contactId,
-    text,
+    source,
     flowRunId: result.consumed ? result.flow_run_id : undefined,
   });
   return result;

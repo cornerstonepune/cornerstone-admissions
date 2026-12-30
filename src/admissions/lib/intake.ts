@@ -60,6 +60,9 @@ export const prefilledText = (tag: string) => `Hi! I'd like to know about admiss
 export const sourceCode = (text: string | null | undefined): string | null =>
   /\(ref:\s*([a-z0-9_]+)\)/i.exec(text ?? "")?.[1].toLowerCase() ?? null;
 
+/** The source every ad enquiry is filed under, form or chat (Settings → Sources: "Instagram and Facebook"). */
+export const AD_SOURCE = "insta_fb";
+
 /** The click-to-chat link for a source on the account's WhatsApp number. */
 export const waLink = (number: string, tag: string) =>
   `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(prefilledText(tag))}`;
@@ -163,15 +166,14 @@ async function callBack(db: SupabaseClient, accountId: string, leadId: string): 
   if (insErr) throw insErr;
 }
 
-/** WhatsApp door, called by the webhook on every new inbound message. A code from a source's QR or link sets the
- * source (an unknown code, or none, means WhatsApp); the welcome flow's answers (vars child_name, child_dob, area,
+/** WhatsApp door, called by the webhook on every new inbound message. `source`: the code
+ * a QR or link carried, or the ads' (an unknown one, or none, means WhatsApp); the welcome flow's answers (vars child_name, child_dob, area,
  * parent_name) fill the lead. Never throws: a failed intake must not lose the message. */
 export async function intakeFromWhatsApp(
   db: SupabaseClient,
-  p: { accountId: string; contactId: string; text: string; flowRunId?: string },
+  p: { accountId: string; contactId: string; source: string | null; flowRunId?: string },
 ): Promise<void> {
   try {
-    const code = sourceCode(p.text);
     let vars: Record<string, unknown> = {};
     if (p.flowRunId) {
       const { data } = await db.from("flow_runs").select("vars").eq("id", p.flowRunId).maybeSingle();
@@ -179,9 +181,9 @@ export async function intakeFromWhatsApp(
     }
     const lead = await intake(db, p.accountId, {
       contactId: p.contactId,
-      sources: code ? [code, "whatsapp"] : ["whatsapp"],
+      sources: p.source ? [p.source, "whatsapp"] : ["whatsapp"],
       // a closed family's "thank you" is not a new enquiry; a scanned QR, or a tap on the welcome menu, is
-      reopen: code !== null || typeof vars.menu === "string",
+      reopen: p.source !== null || typeof vars.menu === "string",
       parent: text(vars.parent_name),
       child: text(vars.child_name),
       dob: parseDob(text(vars.child_dob)),
