@@ -27,7 +27,7 @@ vi.mock("@/lib/automations/admin-client", () => ({
         conversations: [{ ad_enquiry: h.chat }],
         profiles: [{ user_id: "lakshmi" }],
         leads: h.openLead ? [{ id: "l" }] : [],
-        meta_leads: [{ reply_error: h.lastError, reply_at: h.repliedAt }],
+        meta_leads: [{ leadgen_id: "1", reply_error: h.lastError, reply_at: h.repliedAt }],
         message_templates: h.approved ? [{ id: "t" }] : [],
       };
       q.then = (resolve: (v: unknown) => void) => resolve({ data: data[table] ?? null, error: null });
@@ -168,13 +168,16 @@ describe("runMetaLeads", () => {
     h.repliedAt = new Date().toISOString();
     await runMetaLeads("1", meta(), CFG);
     expect(JSON.stringify(wrote("contact_notes"))).not.toContain("Please call");
-    h.lastError = "the welcome menu did not go out";
-    await runMetaLeads("1", meta(), CFG);
-    expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
+    for (const error of ["the welcome menu did not go out", "sending"]) {
+      h.writes = [];
+      h.lastError = error; // "sending" on this form's own row: its send was cut off
+      await runMetaLeads("1", meta(), CFG);
+      expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
+    }
   });
-  it("keeps the answers before it marks the family as done", async () => {
+  it("keeps the answers before it marks the chat, and then the family, as done", async () => {
     await runMetaLeads("1", meta(), CFG);
-    expect(h.writes.slice(0, 4).map((w) => w.table)).toEqual(["conversations", "conversations", "contact_notes", "meta_leads"]);
+    expect(h.writes.slice(0, 4).map((w) => w.table)).toEqual(["conversations", "contact_notes", "conversations", "meta_leads"]);
     expect(wrote("contacts")).toEqual([]);
   });
   it("doesn't open or note the family again on a retry", async () => {

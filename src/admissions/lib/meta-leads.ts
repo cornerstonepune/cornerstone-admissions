@@ -137,14 +137,13 @@ async function addNote(db: SupabaseClient, accountId: string, ownerId: string, c
   await must(db.from("contact_notes").insert({ account_id: accountId, user_id: ownerId, contact_id: contactId, note_text: text }));
 }
 
-/** The parent's chat, made if they never wrote (one per family, unique index), with this form on it. */
-async function openChat(db: SupabaseClient, accountId: string, ownerId: string, contactId: string, ad: AdEnquiry): Promise<void> {
+/** The parent's chat, made if they never wrote (one per family, unique index). */
+async function openChat(db: SupabaseClient, accountId: string, ownerId: string, contactId: string): Promise<void> {
   await must(
     db
       .from("conversations")
       .upsert({ account_id: accountId, user_id: ownerId, contact_id: contactId }, { onConflict: "account_id,contact_id", ignoreDuplicates: true }),
   );
-  await must(db.from("conversations").update({ ad_enquiry: ad }).eq("account_id", accountId).eq("contact_id", contactId));
 }
 
 /** A form's answers onto the family: on their chat, on the open lead if they have one, and as a note. Never makes a lead. */
@@ -160,7 +159,7 @@ export async function fileForm(
   const { phone: _phone, ...answers } = form;
   const open = await must(db.from("leads").select("id").eq("contact_id", contactId).is("exit", null).is("admitted_at", null).limit(1));
   const on_lead = Boolean(open?.length);
-  await openChat(db, accountId, ownerId, contactId, { ...answers, at, on_lead });
+  await openChat(db, accountId, ownerId, contactId);
   if (on_lead)
     // their lead gets the "enquired again" note and the bell, as from the website
     await intake(db, accountId, {
@@ -172,8 +171,10 @@ export async function fileForm(
       note: `Enquired again through an Instagram or Facebook ad, ${day}.`,
       fill: false, // anyone can type any number in an ad form: a family already with us is never changed
     });
-  // Before the row knows its family: a retry may then write this note twice, but never lose the answers.
   if (form.answers) await addNote(db, accountId, ownerId, contactId, `From the ad form, ${day}. ${form.answers}`);
+  // Last, as it says the form is filed (isFiled): a retry may then write the note twice, but never lose the answers.
+  const ad: AdEnquiry = { ...answers, at, on_lead };
+  await must(db.from("conversations").update({ ad_enquiry: ad }).eq("account_id", accountId).eq("contact_id", contactId));
 }
 
 /** Whether the family's chat got these very answers in the last day. The form and the WhatsApp Meta writes from it carry the
@@ -187,11 +188,12 @@ export async function isFiled(db: SupabaseClient, accountId: string, contactId: 
   return plain(form.answers).every((part) => had.has(part));
 }
 
-/** The family got its first WhatsApp for an ad form in the last 7 days (or it is on its way), for whichever form. */
-async function wasGreeted(db: SupabaseClient, contactId: string): Promise<boolean> {
-  const rows = await must(db.from("meta_leads").select("reply_at,reply_error").eq("contact_id", contactId).not("reply_at", "is", null));
+/** The family got its first WhatsApp for an ad form in the last 7 days (or it is on its way), for whichever form.
+ * This form's own send still marked "sending" is one that was cut off. */
+async function wasGreeted(db: SupabaseClient, contactId: string, leadgenId: string): Promise<boolean> {
+  const rows = await must(db.from("meta_leads").select("leadgen_id,reply_at,reply_error").eq("contact_id", contactId).not("reply_at", "is", null));
   return (rows ?? []).some(
-    (r) => (!r.reply_error || r.reply_error === "sending") && Date.now() - Date.parse(r.reply_at as string) < 7 * 24 * 3600_000,
+    (r) => (!r.reply_error || (r.reply_error === "sending" && r.leadgen_id !== leadgenId)) && Date.now() - Date.parse(r.reply_at as string) < 7 * 24 * 3600_000,
   );
 }
 
@@ -236,7 +238,7 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
     db.from("message_templates").select("id").eq("account_id", row.account_id).eq("name", AD_TEMPLATE).eq("status", "APPROVED").limit(1),
   );
   let why: string | null = late ? "the form reached us more than a day after it was sent" : approved?.length ? null : `the template ${AD_TEMPLATE} is not approved yet`;
-  if (why && (await wasGreeted(db, contactId))) why = null; // the welcome menu answered their own WhatsApp
+  if (why && (await wasGreeted(db, contactId, row.leadgen_id))) why = null; // the welcome menu answered their own WhatsApp
   else if (!why) {
     if (await must(db.rpc("claim_meta_reply", { p_leadgen_id: row.leadgen_id }))) {
       const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
