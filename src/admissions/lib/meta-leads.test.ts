@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   approved: true,
   replyFree: true,
   openLead: false,
+  repliedAt: null as string | null,
+  chat: null as Record<string, unknown> | null,
   lastError: null as string | null,
   writes: [] as { table: string; op: string; row: unknown }[],
   intake: vi.fn(),
@@ -22,9 +24,10 @@ vi.mock("@/lib/automations/admin-client", () => ({
       for (const op of ["insert", "update", "upsert"]) q[op] = (row: unknown) => (h.writes.push({ table, op, row }), q);
       const data: Record<string, unknown> = {
         accounts: { owner_user_id: "owner" },
+        conversations: [{ ad_enquiry: h.chat }],
         profiles: [{ user_id: "lakshmi" }],
         leads: h.openLead ? [{ id: "l" }] : [],
-        meta_leads: [{ reply_error: h.lastError }],
+        meta_leads: [{ leadgen_id: "1", reply_error: h.lastError, reply_at: h.repliedAt }],
         message_templates: h.approved ? [{ id: "t" }] : [],
       };
       q.then = (resolve: (v: unknown) => void) => resolve({ data: data[table] ?? null, error: null });
@@ -53,6 +56,7 @@ beforeEach(() => {
   h.writes = [];
   h.approved = h.replyFree = true;
   h.openLead = false;
+  h.chat = h.repliedAt = null;
   h.lastError = null;
   h.row = { leadgen_id: "1", account_id: "acc", tries: 1, contact_id: null };
   h.intake.mockReset().mockResolvedValue({ contact_id: "c", lead_id: "l", created: true });
@@ -144,9 +148,36 @@ describe("runMetaLeads", () => {
     expect(h.send).not.toHaveBeenCalled();
     expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
   });
-  it("keeps the answers before it marks the family as done", async () => {
+  it("doesn't file again what the parent's own WhatsApp brought first, but files anything it lacked", async () => {
+    const at = new Date().toISOString();
+    h.chat = { at, answers: "full name: Asha Test; which grade are you looking for?: Grade 2; phone on the form: 919800000001" };
     await runMetaLeads("1", meta(), CFG);
-    expect(h.writes.slice(0, 4).map((w) => w.table)).toEqual(["conversations", "conversations", "contact_notes", "meta_leads"]);
+    expect(wrote("conversations")).toEqual([]);
+    expect(wrote("contact_notes")).toEqual([]);
+    // cut short by the parent, or another child's form on the same number
+    for (const answers of ["", "full name: Asha Test; which grade are you looking for?: Grade 5"]) {
+      h.writes = [];
+      h.chat = { at, answers };
+      await runMetaLeads("1", meta(), CFG);
+      expect(wrote("conversations")).toHaveLength(2);
+      expect(JSON.stringify(wrote("contact_notes"))).toContain("grade_2");
+    }
+  });
+  it("asks nobody to call a family the welcome menu has answered", async () => {
+    h.approved = false;
+    h.repliedAt = new Date().toISOString();
+    await runMetaLeads("1", meta(), CFG);
+    expect(JSON.stringify(wrote("contact_notes"))).not.toContain("Please call");
+    for (const error of ["the welcome menu did not go out", "sending"]) {
+      h.writes = [];
+      h.lastError = error; // "sending" on this form's own row: its send was cut off
+      await runMetaLeads("1", meta(), CFG);
+      expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
+    }
+  });
+  it("keeps the answers before it marks the chat, and then the family, as done", async () => {
+    await runMetaLeads("1", meta(), CFG);
+    expect(h.writes.slice(0, 4).map((w) => w.table)).toEqual(["conversations", "contact_notes", "conversations", "meta_leads"]);
     expect(wrote("contacts")).toEqual([]);
   });
   it("doesn't open or note the family again on a retry", async () => {

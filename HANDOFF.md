@@ -8,7 +8,9 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 ## State (ADR 0061, Instagram ad forms)
 - An Instagram/Facebook ad form opens an Inbox chat (no lead) and sends template `ad_enquiry_received` once. Staff press
   Make this a lead in the chat; the button is in every chat with no lead. Inbox: Instagram tag, No lead yet filter.
-- Live needs, in order: migration 137 hand-applied, manual deploy, the template approved by Meta, docs/meta-ads-setup.md.
+- LIVE 30 Dec: migration 137 and commit c44b7cc (so everything below is deployed too). Left: Nimish's token and webhook (docs/meta-ads-setup.md, `scripts/connect-instagram.mjs`), the template approved by Meta.
+- "Chat on WhatsApp" after the form (Meta's "Hello! I filled in your form…" message) is filed as the form: one chat, no
+  lead, one first reply whichever comes first (`src/admissions/lib/ad-chat.ts`). No migration. Needs the manual deploy.
 - Unverified until then: that Meta lets the app read real leads with standard access (no app review).
 
 ## Previous session (library updates)
@@ -24,7 +26,7 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
 ## Previous session (ADR 0058, Report a problem)
 - Bar button + dialog -> GitHub issue, picture in private bucket staff-report-shots (migration 136). Live needs:
-  migration 136 hand-applied, GITHUB_REPORTS_TOKEN in Vercel, manual deploy.
+  GITHUB_REPORTS_TOKEN in Vercel (still missing 30 Dec), then a redeploy.
 
 ## Previous session (ADR 0057, Referral card)
 - Referral filter: works on live (shows Geet + Shlok/Ovee Bhagwat, the only 2 leads saved as Referral card). Cause of

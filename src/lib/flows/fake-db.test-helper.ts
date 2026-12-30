@@ -66,6 +66,18 @@ export function createFakeDb(
         filters.push((r) => (readColumn(r, column) ?? null) === value);
         return builder;
       },
+      not: (column: string, _is: string, value: unknown) => {
+        filters.push((r) => (readColumn(r, column) ?? null) !== value);
+        return builder;
+      },
+      neq: (column: string, value: unknown) => {
+        filters.push((r) => readColumn(r, column) !== value);
+        return builder;
+      },
+      gt: (column: string, value: string) => {
+        filters.push((r) => String(readColumn(r, column) ?? "") > value);
+        return builder;
+      },
       in: (column: string, values: unknown[]) => {
         filters.push((r) => values.includes(readColumn(r, column)));
         return builder;
@@ -97,6 +109,18 @@ export function createFakeDb(
         });
         tables[table].push(...inserted);
         return builder;
+      },
+      upsert: (values: Row, opts: { onConflict: string }) => {
+        // insert unless it is there already (ignoreDuplicates)
+        const keys = opts.onConflict.split(",");
+        if (!tables[table].some((r) => keys.every((k) => r[k] === values[k]))) return (builder.insert as (v: Row) => unknown)(values);
+        op = "insert";
+        return builder;
+      },
+      single: async () => {
+        const result = execute();
+        const data = Array.isArray(result.data) ? (result.data[0] ?? null) : null;
+        return { data, error: result.error ?? (data ? null : { message: "no rows" }) };
       },
       maybeSingle: async () => {
         const result = execute();
