@@ -66,6 +66,18 @@ export function createFakeDb(
         filters.push((r) => (readColumn(r, column) ?? null) === value);
         return builder;
       },
+      not: (column: string, _is: string, value: unknown) => {
+        filters.push((r) => (readColumn(r, column) ?? null) !== value);
+        return builder;
+      },
+      neq: (column: string, value: unknown) => {
+        filters.push((r) => readColumn(r, column) !== value);
+        return builder;
+      },
+      gt: (column: string, value: string) => {
+        filters.push((r) => String(readColumn(r, column) ?? "") > value);
+        return builder;
+      },
       in: (column: string, values: unknown[]) => {
         filters.push((r) => values.includes(readColumn(r, column)));
         return builder;

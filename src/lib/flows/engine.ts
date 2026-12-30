@@ -33,7 +33,7 @@
  */
 
 import { supabaseAdmin } from "./admin-client";
-import { adFormChat, isAdFormText } from "@/admissions/lib/ad-chat";
+import { adFormChat, adFormFields, adFormGreeted } from "@/admissions/lib/ad-chat";
 import { AD_SOURCE, intakeFromWhatsApp, sourceCode } from "@/admissions/lib/intake";
 import {
   engineSendInteractiveButtons,
@@ -997,14 +997,17 @@ export async function dispatchInboundToFlows(
   // does, ending any chat in progress.
   // So does a chat opened from an Instagram or Facebook ad, which carries no code (ADR 0061).
   // And the message Meta writes for a parent who presses "Chat on WhatsApp" after the form: it carries their answers, so
-  // it is filed as the form. A family already greeted for that form is not greeted again.
-  const form = input.message.kind === "text" && isAdFormText(text)
-    ? await adFormChat(supabaseAdmin(), { accountId: input.accountId, contactId: input.contactId, text, messageId: input.message.meta_message_id })
+  // it is filed as the form, and a family already greeted for that form is not greeted again.
+  const fields = input.message.kind === "text" ? adFormFields(text) : [];
+  const form = fields.length
+    ? await adFormChat(supabaseAdmin(), { accountId: input.accountId, contactId: input.contactId, fields, messageId: input.message.meta_message_id })
     : null;
-  if (form === "greeted") return { consumed: true, outcome: "completed" };
   const source = sourceCode(text) ?? (input.fromAd || form ? AD_SOURCE : null);
   const restart = source !== null;
-  const result = await dispatchToRuns({ ...input, isFirstInboundMessage: input.isFirstInboundMessage || restart, restart });
+  const result: DispatchInboundResult = form?.greeted
+    ? { consumed: true, outcome: "completed" }
+    : await dispatchToRuns({ ...input, isFirstInboundMessage: input.isFirstInboundMessage || restart, restart });
+  if (form?.claim) await adFormGreeted(supabaseAdmin(), { ...input, claim: form.claim, sent: result.outcome === "started" });
   // Admissions one door (M4, #67): every inbound opens or reuses the parent's lead, with the source from a QR code in
   // the text and the welcome flow's answers. After the run, so this message's answer is already in its vars.
   await intakeFromWhatsApp(supabaseAdmin(), {

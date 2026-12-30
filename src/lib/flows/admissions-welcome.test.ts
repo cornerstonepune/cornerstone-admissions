@@ -44,6 +44,7 @@ vi.mock("./meta-send", () => ({
 }));
 
 import { CALL_BACK_NOTE, prefilledText } from "@/admissions/lib/intake";
+import { engineSendInteractiveButtons } from "./meta-send";
 import { dispatchInboundToFlows } from "./engine";
 import { getFlowTemplate } from "./templates";
 import type { ParsedInbound } from "./types";
@@ -101,12 +102,13 @@ Phone number: +919876543210`;
 
   it("goes on the chat as the form, makes no lead, and opens the welcome menu once", async () => {
     await say(FORM, true);
-    expect(chat()).toMatchObject({ from_chat: true, on_lead: false, parent: "Asha Test", campus: "gurukul" });
+    expect(chat()).toMatchObject({ on_lead: false, parent: "Asha Test", campus: "gurukul" });
     expect(JSON.stringify(chat())).not.toContain("9876543210");
     expect(h.tables.contact_notes).toHaveLength(1);
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0]).toContain("[Request a call back | Visit the school | Online meeting]");
     expect(h.intakeCalls).toEqual([]);
+    expect(h.tables.meta_leads).toEqual([expect.objectContaining({ status: "done", reply_error: null })]);
     expect(h.tables.meta_leads[0].leadgen_id).toMatch(/^0[0-9]{1,29}$/); // the table's check; Meta's own never start with 0
     await say("Thank you");
     expect(h.intakeCalls).toEqual([]);
@@ -114,7 +116,8 @@ Phone number: +919876543210`;
 
   it("is not greeted or filed again when the form came first and had its first WhatsApp", async () => {
     h.replyFree = false;
-    const filed = { at: new Date().toISOString(), parent: "Asha Test" };
+    // as Meta's API spells the same answers
+    const filed = { at: new Date().toISOString(), answers: "which grade are you applying for?: grades_1–5; when are you planning admission?: upcoming_intake; where does your child study currently?: Test School; full name: Asha Test" };
     h.tables.conversations[0].ad_enquiry = filed;
     expect((await say(FORM, true)).consumed).toBe(true);
     expect(h.sent).toEqual([]);
@@ -135,12 +138,38 @@ Phone number: +919876543210`;
     expect(h.intakeCalls.filter((c) => c.note)).toHaveLength(1);
   });
 
-  it("is treated as any other WhatsApp when it can't be filed", async () => {
+  it("still gets the menu when the form's own first WhatsApp had been refused", async () => {
+    h.replyFree = false;
+    h.tables.meta_leads = [{ leadgen_id: "1", contact_id: "c-1", reply_at: new Date().toISOString(), reply_error: "WhatsApp refused it" }];
+    await say(FORM);
+    expect(h.sent).toHaveLength(1);
+    expect(h.tables.meta_leads[0]).toMatchObject({ reply_error: null });
+    await say(FORM);
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it("asks staff to call when the menu does not go out", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(engineSendInteractiveButtons).mockRejectedValueOnce(new Error("refused"));
+    await say(FORM, true);
+    expect(JSON.stringify(h.tables.contact_notes)).toContain("Please call them");
+    expect(h.tables.meta_leads[0]).toMatchObject({ reply_error: "the welcome menu did not go out" });
+  });
+
+  it("makes a lead when its answers can't be put on the chat", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     h.tables.accounts = [];
     await say(FORM, true);
     expect(h.sent).toHaveLength(1);
     expect(h.intakeCalls).toHaveLength(1);
+  });
+
+  it("leaves a parent's own words alone", async () => {
+    for (const own of ["Hello, I filled out your form on the website last week. When can we visit?", "Hello! I filled in your form and would like to know more about your business."])
+      await say(own);
+    expect(chat()).toBeNull();
+    expect(h.sent).toEqual([]);
+    expect(h.intakeCalls).toHaveLength(2);
   });
 });
 

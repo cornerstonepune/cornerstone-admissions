@@ -154,13 +154,13 @@ export async function fileForm(
   ownerId: string,
   contactId: string,
   form: AdForm,
-  mark: Pick<AdEnquiry, "at" | "from_chat">,
+  at: string,
 ): Promise<void> {
   const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date());
   const { phone: _phone, ...answers } = form;
   const open = await must(db.from("leads").select("id").eq("contact_id", contactId).is("exit", null).is("admitted_at", null).limit(1));
   const on_lead = Boolean(open?.length);
-  await openChat(db, accountId, ownerId, contactId, { ...answers, ...mark, on_lead });
+  await openChat(db, accountId, ownerId, contactId, { ...answers, at, on_lead });
   if (on_lead)
     // their lead gets the "enquired again" note and the bell, as from the website
     await intake(db, accountId, {
@@ -176,12 +176,27 @@ export async function fileForm(
   if (form.answers) await addNote(db, accountId, ownerId, contactId, `From the ad form, ${day}. ${form.answers}`);
 }
 
-/** The ad form on this family's chat, if one was filed in the last day. */
-export async function recentForm(db: SupabaseClient, accountId: string, contactId: string): Promise<AdEnquiry | null> {
+/** Whether the family's chat got these very answers in the last day. The form and the WhatsApp Meta writes from it carry the
+ * same ones, spelled a little differently ("next_year", "Next year"); any answer that is new means it isn't filed yet. */
+export async function isFiled(db: SupabaseClient, accountId: string, contactId: string, form: AdForm): Promise<boolean> {
   const chats = await must(db.from("conversations").select("ad_enquiry").eq("account_id", accountId).eq("contact_id", contactId).limit(1));
   const ad = (chats?.[0] as { ad_enquiry: AdEnquiry | null } | undefined)?.ad_enquiry;
-  return ad && Date.now() - Date.parse(ad.at) < 24 * 3600_000 ? ad : null;
+  if (!ad || Date.now() - Date.parse(ad.at) > 24 * 3600_000) return false;
+  const plain = (t = "") => t.toLowerCase().split("; ").map((part) => part.replace(/[^\p{L}\p{M}\p{N}]+/gu, ""));
+  const had = new Set(plain(ad.answers));
+  return plain(form.answers).every((part) => had.has(part));
 }
+
+/** The family got its first WhatsApp for an ad form in the last 7 days (or it is on its way), for whichever form. */
+async function wasGreeted(db: SupabaseClient, contactId: string): Promise<boolean> {
+  const rows = await must(db.from("meta_leads").select("reply_at,reply_error").eq("contact_id", contactId).not("reply_at", "is", null));
+  return (rows ?? []).some(
+    (r) => (!r.reply_error || r.reply_error === "sending") && Date.now() - Date.parse(r.reply_at as string) < 7 * 24 * 3600_000,
+  );
+}
+
+export const notSentNote = (db: SupabaseClient, accountId: string, ownerId: string, contactId: string, why: string) =>
+  addNote(db, accountId, ownerId, contactId, `The first WhatsApp to this family was not sent: ${why}. Please call them.`);
 
 async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, fetchImpl: Fetch): Promise<Obj> {
   const res = await fetchImpl(`${GRAPH}/${row.leadgen_id}?fields=created_time,field_data`, {
@@ -211,10 +226,8 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
       db.rpc("ad_contact", { p_account_id: row.account_id, p_phone: phoneDigits(form.phone), p_name: form.parent ?? null }),
     )) as string;
     const at = new Date(Number.isNaN(sentAt) ? Date.now() : sentAt).toISOString();
-    // The parent may have pressed "Chat on WhatsApp" already, and that message carried these answers (ad-chat.ts). A form
-    // sent after that message is a new one.
-    const filed = await recentForm(db, row.account_id, contactId);
-    if (!(filed?.from_chat && at <= filed.at)) await fileForm(db, row.account_id, owner, contactId, form, { at });
+    // the parent may have pressed "Chat on WhatsApp" already, and that message carried these answers (ad-chat.ts)
+    if (!(await isFiled(db, row.account_id, contactId, form))) await fileForm(db, row.account_id, owner, contactId, form, at);
     await must(db.from("meta_leads").update({ contact_id: contactId }).eq("leadgen_id", row.leadgen_id));
   }
 
@@ -223,7 +236,8 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
     db.from("message_templates").select("id").eq("account_id", row.account_id).eq("name", AD_TEMPLATE).eq("status", "APPROVED").limit(1),
   );
   let why: string | null = late ? "the form reached us more than a day after it was sent" : approved?.length ? null : `the template ${AD_TEMPLATE} is not approved yet`;
-  if (!why) {
+  if (why && (await wasGreeted(db, contactId))) why = null; // the welcome menu answered their own WhatsApp
+  else if (!why) {
     if (await must(db.rpc("claim_meta_reply", { p_leadgen_id: row.leadgen_id }))) {
       const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
       if (!ok) why = "WhatsApp refused it";
@@ -233,7 +247,7 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
       if (own?.[0]?.reply_error) why = "an earlier try did not go through";
     }
   }
-  if (why) await addNote(db, row.account_id, owner, contactId, `The first WhatsApp to this family was not sent: ${why}. Please call them.`);
+  if (why) await notSentNote(db, row.account_id, owner, contactId, why);
   return { status: "done", reply_error: why };
 }
 

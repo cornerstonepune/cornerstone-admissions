@@ -30,8 +30,9 @@ in Meta's Leads Centre until someone called the next day; none reached the porta
   message for them ("Hello! I filled in your form…" and their answers). That message is the same enquiry as the form:
   its answers go on the chat, no lead is made, and the family gets one first message. If the message comes first, that is
   the welcome menu; if the form does, the template. Both take the same claim (`claim_meta_reply`; the message gets its own
-  `meta_leads` row, whose id starts with 0). If the message can't be filed it is handled as any other WhatsApp, with a
-  lead. A parent who types one number and writes from another has two chats, and the typed number is in the note.
+  `meta_leads` row, whose id starts with 0). If its answers can't be put on the
+  chat, a lead is made. A first message that failed can be replaced by the menu once they write; a menu that fails leaves
+  a "please call" note. Only Meta's exact opening with at least one answer counts. A parent who types one number and writes from another has two chats, and the typed number is in the note.
 
 ## Consequences
 - Off until `META_LEADS_TOKEN`, `META_LEADS_PAGE_ID` and `META_LEADS_VERIFY_TOKEN` are set (docs/meta-ads-setup.md).
