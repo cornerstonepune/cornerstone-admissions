@@ -200,11 +200,9 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
       const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
       if (!ok) why = "WhatsApp refused it";
     } else {
-      // Had it already, unless that send failed or was cut off (the claim leaves reply_error set until it went out).
-      const last = await must(
-        db.from("meta_leads").select("reply_error").eq("contact_id", contactId).not("reply_at", "is", null).order("reply_at", { ascending: false }).limit(1),
-      );
-      if (last?.[0]?.reply_error) why = "an earlier try did not go through";
+      // The family had it already, or this form's own send was cut off (the claim leaves reply_error set until it went out).
+      const own = await must(db.from("meta_leads").select("reply_error").eq("leadgen_id", row.leadgen_id).not("reply_at", "is", null));
+      if (own?.[0]?.reply_error) why = "an earlier try did not go through";
     }
   }
   if (why) await addNote(db, row.account_id, owner, contactId, `The first WhatsApp to this family was not sent: ${why}. Please call them.`);
