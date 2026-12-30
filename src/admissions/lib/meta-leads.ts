@@ -116,13 +116,13 @@ export async function storeLeads(db: SupabaseClient, accountId: string, refs: Le
   if (error) throw new Error(error.message);
 }
 
-const must = async <T>(q: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> => {
+export const must = async <T>(q: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> => {
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   return data;
 };
 
-const ownerOf = async (db: SupabaseClient, accountId: string) =>
+export const ownerOf = async (db: SupabaseClient, accountId: string) =>
   (await must(db.from("accounts").select("owner_user_id").eq("id", accountId).single()))!.owner_user_id as string;
 
 /** One notification for each person in the account, on the bell. */
@@ -145,6 +145,42 @@ async function openChat(db: SupabaseClient, accountId: string, ownerId: string, 
       .upsert({ account_id: accountId, user_id: ownerId, contact_id: contactId }, { onConflict: "account_id,contact_id", ignoreDuplicates: true }),
   );
   await must(db.from("conversations").update({ ad_enquiry: ad }).eq("account_id", accountId).eq("contact_id", contactId));
+}
+
+/** A form's answers onto the family: on their chat, on the open lead if they have one, and as a note. Never makes a lead. */
+export async function fileForm(
+  db: SupabaseClient,
+  accountId: string,
+  ownerId: string,
+  contactId: string,
+  form: AdForm,
+  mark: Pick<AdEnquiry, "at" | "from_chat">,
+): Promise<void> {
+  const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date());
+  const { phone: _phone, ...answers } = form;
+  const open = await must(db.from("leads").select("id").eq("contact_id", contactId).is("exit", null).is("admitted_at", null).limit(1));
+  const on_lead = Boolean(open?.length);
+  await openChat(db, accountId, ownerId, contactId, { ...answers, ...mark, on_lead });
+  if (on_lead)
+    // their lead gets the "enquired again" note and the bell, as from the website
+    await intake(db, accountId, {
+      contactId,
+      child: form.child,
+      dob: form.dob,
+      grade: form.grade,
+      sources: [AD_SOURCE],
+      note: `Enquired again through an Instagram or Facebook ad, ${day}.`,
+      fill: false, // anyone can type any number in an ad form: a family already with us is never changed
+    });
+  // Before the row knows its family: a retry may then write this note twice, but never lose the answers.
+  if (form.answers) await addNote(db, accountId, ownerId, contactId, `From the ad form, ${day}. ${form.answers}`);
+}
+
+/** The ad form on this family's chat, if one was filed in the last day. */
+export async function recentForm(db: SupabaseClient, accountId: string, contactId: string): Promise<AdEnquiry | null> {
+  const chats = await must(db.from("conversations").select("ad_enquiry").eq("account_id", accountId).eq("contact_id", contactId).limit(1));
+  const ad = (chats?.[0] as { ad_enquiry: AdEnquiry | null } | undefined)?.ad_enquiry;
+  return ad && Date.now() - Date.parse(ad.at) < 24 * 3600_000 ? ad : null;
 }
 
 async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, fetchImpl: Fetch): Promise<Obj> {
@@ -171,28 +207,14 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
   const owner = await ownerOf(db, row.account_id);
   let contactId = row.contact_id;
   if (!contactId) {
-    const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date());
     contactId = (await must(
       db.rpc("ad_contact", { p_account_id: row.account_id, p_phone: phoneDigits(form.phone), p_name: form.parent ?? null }),
     )) as string;
-    const { phone: _phone, ...answers } = form;
-    const open = await must(db.from("leads").select("id").eq("contact_id", contactId).is("exit", null).is("admitted_at", null).limit(1));
-    const on_lead = Boolean(open?.length);
     const at = new Date(Number.isNaN(sentAt) ? Date.now() : sentAt).toISOString();
-    await openChat(db, row.account_id, owner, contactId, { ...answers, at, on_lead });
-    if (on_lead)
-      // their lead gets the "enquired again" note and the bell, as from the website
-      await intake(db, row.account_id, {
-        contactId,
-        child: form.child,
-        dob: form.dob,
-        grade: form.grade,
-        sources: [AD_SOURCE],
-        note: `Enquired again through an Instagram or Facebook ad, ${day}.`,
-        fill: false, // anyone can type any number in an ad form: a family already with us is never changed
-      });
-    // Before the row knows its family: a retry may then write this note twice, but never lose the answers.
-    if (form.answers) await addNote(db, row.account_id, owner, contactId, `From the ad form, ${day}. ${form.answers}`);
+    // The parent may have pressed "Chat on WhatsApp" already, and that message carried these answers (ad-chat.ts). A form
+    // sent after that message is a new one.
+    const filed = await recentForm(db, row.account_id, contactId);
+    if (!(filed?.from_chat && at <= filed.at)) await fileForm(db, row.account_id, owner, contactId, form, { at });
     await must(db.from("meta_leads").update({ contact_id: contactId }).eq("leadgen_id", row.leadgen_id));
   }
 

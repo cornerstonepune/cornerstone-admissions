@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   sent: [] as string[],
   /** The family's lead has closed: intake_lead opens a new one only when asked to reopen (migration 123). */
   closed: false,
+  /** The family has had no first message for an ad form (claim_meta_reply). */
+  replyFree: true,
 }));
 
 vi.mock("./admin-client", async () => {
@@ -23,6 +25,7 @@ vi.mock("./admin-client", async () => {
   return {
     supabaseAdmin: () =>
       createFakeDb(h.tables as FakeTables, new Set(), (name, args) => {
+        if (name === "claim_meta_reply") return { data: h.replyFree, error: null };
         if (name !== "intake_lead") return { error: null };
         const lead = args.p_lead as Record<string, unknown>;
         h.intakeCalls.push(lead);
@@ -77,6 +80,68 @@ beforeEach(() => {
   h.intakeCalls = [];
   h.sent = [];
   h.closed = false;
+  h.replyFree = true;
+});
+
+// The message Meta writes for a parent who presses "Chat on WhatsApp" after the ad form (ADR 0061).
+describe("an ad form's own WhatsApp message", () => {
+  const FORM = `Hello! I filled in your form and would like to know more about your business.
+
+Which grade are you applying for?: Grades 1–5
+When are you planning admission?: Upcoming intake
+Where does your child study currently?: Test School
+Full name: Asha Test
+Phone number: +919876543210`;
+  const chat = () => h.tables.conversations[0].ad_enquiry as Record<string, unknown> | null;
+  beforeEach(() => {
+    h.tables.accounts = [{ id: ACCOUNT, owner_user_id: "u-1" }];
+    h.tables.conversations = [{ id: "conv-1", account_id: ACCOUNT, contact_id: "c-1", ad_enquiry: null }];
+    Object.assign(h.tables, { leads: [], contact_notes: [], meta_leads: [] });
+  });
+
+  it("goes on the chat as the form, makes no lead, and opens the welcome menu once", async () => {
+    await say(FORM, true);
+    expect(chat()).toMatchObject({ from_chat: true, on_lead: false, parent: "Asha Test", campus: "gurukul" });
+    expect(JSON.stringify(chat())).not.toContain("9876543210");
+    expect(h.tables.contact_notes).toHaveLength(1);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toContain("[Request a call back | Visit the school | Online meeting]");
+    expect(h.intakeCalls).toEqual([]);
+    expect(h.tables.meta_leads[0].leadgen_id).toMatch(/^0[0-9]{1,29}$/); // the table's check; Meta's own never start with 0
+    await say("Thank you");
+    expect(h.intakeCalls).toEqual([]);
+  });
+
+  it("is not greeted or filed again when the form came first and had its first WhatsApp", async () => {
+    h.replyFree = false;
+    const filed = { at: new Date().toISOString(), parent: "Asha Test" };
+    h.tables.conversations[0].ad_enquiry = filed;
+    expect((await say(FORM, true)).consumed).toBe(true);
+    expect(h.sent).toEqual([]);
+    expect(chat()).toEqual(filed);
+    expect(h.tables.contact_notes).toEqual([]);
+    expect(h.intakeCalls).toEqual([]);
+  });
+
+  it("keeps the number typed on the form when they write from another", async () => {
+    await say(FORM.replace("+919876543210", "98000 00001"), true);
+    expect(JSON.stringify(h.tables.contact_notes)).toContain("phone on the form: 919800000001");
+  });
+
+  it("stays on the open lead of a family already with us", async () => {
+    h.tables.leads = [{ id: "lead-1", contact_id: "c-1", exit: null, admitted_at: null }];
+    await say(FORM);
+    expect(chat()).toMatchObject({ on_lead: true });
+    expect(h.intakeCalls.filter((c) => c.note)).toHaveLength(1);
+  });
+
+  it("is treated as any other WhatsApp when it can't be filed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    h.tables.accounts = [];
+    await say(FORM, true);
+    expect(h.sent).toHaveLength(1);
+    expect(h.intakeCalls).toHaveLength(1);
+  });
 });
 
 describe("admissions welcome menu", () => {

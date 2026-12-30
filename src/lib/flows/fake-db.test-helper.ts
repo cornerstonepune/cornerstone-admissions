@@ -98,6 +98,18 @@ export function createFakeDb(
         tables[table].push(...inserted);
         return builder;
       },
+      upsert: (values: Row, opts: { onConflict: string }) => {
+        // insert unless it is there already (ignoreDuplicates)
+        const keys = opts.onConflict.split(",");
+        if (!tables[table].some((r) => keys.every((k) => r[k] === values[k]))) return (builder.insert as (v: Row) => unknown)(values);
+        op = "insert";
+        return builder;
+      },
+      single: async () => {
+        const result = execute();
+        const data = Array.isArray(result.data) ? (result.data[0] ?? null) : null;
+        return { data, error: result.error ?? (data ? null : { message: "no rows" }) };
+      },
       maybeSingle: async () => {
         const result = execute();
         const data = Array.isArray(result.data) ? (result.data[0] ?? null) : null;

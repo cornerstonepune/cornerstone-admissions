@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   approved: true,
   replyFree: true,
   openLead: false,
+  chat: null as Record<string, unknown> | null,
   lastError: null as string | null,
   writes: [] as { table: string; op: string; row: unknown }[],
   intake: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("@/lib/automations/admin-client", () => ({
       for (const op of ["insert", "update", "upsert"]) q[op] = (row: unknown) => (h.writes.push({ table, op, row }), q);
       const data: Record<string, unknown> = {
         accounts: { owner_user_id: "owner" },
+        conversations: [{ ad_enquiry: h.chat }],
         profiles: [{ user_id: "lakshmi" }],
         leads: h.openLead ? [{ id: "l" }] : [],
         meta_leads: [{ reply_error: h.lastError }],
@@ -53,6 +55,7 @@ beforeEach(() => {
   h.writes = [];
   h.approved = h.replyFree = true;
   h.openLead = false;
+  h.chat = null;
   h.lastError = null;
   h.row = { leadgen_id: "1", account_id: "acc", tries: 1, contact_id: null };
   h.intake.mockReset().mockResolvedValue({ contact_id: "c", lead_id: "l", created: true });
@@ -143,6 +146,19 @@ describe("runMetaLeads", () => {
     await runMetaLeads("1", meta(), CFG);
     expect(h.send).not.toHaveBeenCalled();
     expect(JSON.stringify(wrote("contact_notes"))).toContain("Please call");
+  });
+  it("doesn't file again what the parent's own WhatsApp brought first, but files a later form", async () => {
+    h.replyFree = false; // the welcome menu answered them
+    const sent = new Date(Date.now() - 60_000).toISOString();
+    h.chat = { at: new Date().toISOString(), from_chat: true };
+    await runMetaLeads("1", meta(FORM, sent), CFG);
+    expect(wrote("conversations")).toEqual([]);
+    expect(wrote("contact_notes")).toEqual([]);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(wrote("meta_leads").at(-1)).toMatchObject({ status: "done", reply_error: null });
+    h.chat = { at: new Date(Date.now() - 120_000).toISOString(), from_chat: true };
+    await runMetaLeads("1", meta(FORM, sent), CFG);
+    expect(wrote("conversations")).toHaveLength(2);
   });
   it("keeps the answers before it marks the family as done", async () => {
     await runMetaLeads("1", meta(), CFG);

@@ -33,6 +33,7 @@
  */
 
 import { supabaseAdmin } from "./admin-client";
+import { adFormChat, isAdFormText } from "@/admissions/lib/ad-chat";
 import { AD_SOURCE, intakeFromWhatsApp, sourceCode } from "@/admissions/lib/intake";
 import {
   engineSendInteractiveButtons,
@@ -995,7 +996,13 @@ export async function dispatchInboundToFlows(
   // Admissions: a scanned QR or source link (its code in the text) starts the welcome flow again, as a first message
   // does, ending any chat in progress.
   // So does a chat opened from an Instagram or Facebook ad, which carries no code (ADR 0061).
-  const source = sourceCode(text) ?? (input.fromAd ? AD_SOURCE : null);
+  // And the message Meta writes for a parent who presses "Chat on WhatsApp" after the form: it carries their answers, so
+  // it is filed as the form. A family already greeted for that form is not greeted again.
+  const form = input.message.kind === "text" && isAdFormText(text)
+    ? await adFormChat(supabaseAdmin(), { accountId: input.accountId, contactId: input.contactId, text, messageId: input.message.meta_message_id })
+    : null;
+  if (form === "greeted") return { consumed: true, outcome: "completed" };
+  const source = sourceCode(text) ?? (input.fromAd || form ? AD_SOURCE : null);
   const restart = source !== null;
   const result = await dispatchToRuns({ ...input, isFirstInboundMessage: input.isFirstInboundMessage || restart, restart });
   // Admissions one door (M4, #67): every inbound opens or reuses the parent's lead, with the source from a QR code in

@@ -11,6 +11,7 @@ export interface AdEnquiry {
   campus?: string;
   area?: string;
   answers?: string;
+  from_chat?: boolean; // read from the parent's own WhatsApp, before Meta sent us the form
   on_lead?: boolean; // the family had an open lead then, and the form went onto it: it never asks for another
 }
 
