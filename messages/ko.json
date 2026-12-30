@@ -337,6 +337,7 @@
       "filterAll": "전체",
       "filterUnread": "읽지 않음",
       "filterWaiting": "답장 대기",
+      "filterNoLead": "아직 리드 없음",
       "filterUnassigned": "미배정",
       "filterExpiring": "응답 창 종료 임박",
       "filterOpen": "열림",

@@ -22,6 +22,6 @@ Everything is in the school's own Meta business (*cornerstoneschool*, 1180120495
    It should answer `{"success":true}`.
 6. **Test.** Send the form with your own number (Lead ads forms → the form → Test form, or
    developers.facebook.com/tools/lead-ads-testing). Meta's dummy lead has no real phone, so it only rings the bell; a real
-   number makes the enquiry and the WhatsApp.
+   number makes the chat and the WhatsApp.
 
-The template `ad_enquiry_received` must be approved first; until then the enquiry is made and a "please call" note left.
+The template `ad_enquiry_received` must be approved first; until then the chat is made and a "please call" note left.

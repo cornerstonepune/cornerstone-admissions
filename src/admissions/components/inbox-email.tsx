@@ -3,7 +3,7 @@
 // email parts the Inbox page and the family page compose: the filter tags, an email card, the reply-by-email composer,
 // and the "Not linked" list with Link to family. Nothing here sends without a press of Send, and only to one parent.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, Link2, Mail, MessageCircle, Paperclip, Plus, Send, X } from "lucide-react";
+import { ChevronDown, Link2, Mail, Megaphone, MessageCircle, Paperclip, Plus, Send, X } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_TAGS } from "@/admissions/lib/email-tags";
@@ -33,7 +33,7 @@ export const EMAIL_SELECT =
   "id, conversation_id, contact_id, direction, from_email, from_name, party_email, to_emails, subject, body_text, " +
   "quoted_text, attachments, tags, sent_at, sent_by, read_at";
 
-export type Channel = "all" | "whatsapp" | "email" | "unlinked";
+export type Channel = "all" | "whatsapp" | "email" | "instagram" | "unlinked";
 
 /**
  * Not linked, but almost never a parent: the school's own staff, no-reply and list/notification boxes. Kept out of
@@ -187,6 +187,7 @@ export function ChannelTags({
   all,
   whatsapp,
   email,
+  instagram = 0,
   unlinked,
 }: {
   value: Channel;
@@ -194,6 +195,8 @@ export function ChannelTags({
   all: number;
   whatsapp: number;
   email: number;
+  /** chats opened by an ad form; the tag shows once there is one */
+  instagram?: number;
   unlinked: number;
 }) {
   const tag = (c: Channel, label: ReactNode, n: number) => (
@@ -202,7 +205,7 @@ export function ChannelTags({
     </button>
   );
   return (
-    <nav className="b-seg max-sm:w-full" aria-label="Show" data-block="ChannelTags">
+    <nav className="b-seg max-sm:w-full max-sm:flex-wrap" aria-label="Show" data-block="ChannelTags">
       {tag("all", "All", all)}
       {tag(
         "whatsapp",
@@ -220,6 +223,16 @@ export function ChannelTags({
         </>,
         email,
       )}
+      {instagram || value === "instagram"
+        ? tag(
+            "instagram",
+            <>
+              <Megaphone data-icon aria-hidden className="size-3.5 text-[var(--action)] max-sm:hidden" />
+              Instagram
+            </>,
+            instagram,
+          )
+        : null}
       {tag("unlinked", "Not linked", unlinked)}
     </nav>
   );
@@ -939,7 +952,7 @@ export function UnlinkedThread({
         <span className="b-act-i">
           <Plus data-icon aria-hidden />
         </span>
-        New family
+        Make this a lead
       </button>
       <button type="button" className="b-act shrink-0" disabled={busy} title="Vendors, newsletters, staff. Stays in Gmail." onClick={hide}>
         Not a parent
@@ -1091,7 +1104,7 @@ function NewFamilyForm({
   const field = "h-[var(--tap)] rounded-[var(--radius-control)] border border-[var(--line-control)] bg-[var(--ground)] px-[var(--space-2)] text-body";
   return (
     <form onSubmit={submit} className="grid gap-1 rounded-[var(--radius-control)] border border-[var(--line)] p-[var(--space-2)]">
-      <h4 className="m-0 text-meta font-bold text-[var(--ink-muted)]">New family</h4>
+      <h4 className="m-0 text-meta font-bold text-[var(--ink-muted)]">Make this a lead</h4>
       <input aria-label="Parent's name" placeholder="Parent's name" value={parent} onChange={(e) => setParent(e.target.value)} className={field} />
       <input aria-label="Mobile number" placeholder="Mobile number" required value={phone} onChange={(e) => setPhone(e.target.value)} className={field} inputMode="tel" />
       <input aria-label="Child's name" placeholder="Child's name" value={child} onChange={(e) => setChild(e.target.value)} className={field} />

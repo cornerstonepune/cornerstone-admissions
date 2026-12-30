@@ -1,6 +1,6 @@
 -- 137 — Instagram and Facebook ad forms (ADR 0061). One row per form a parent sends inside an ad, keyed by Meta's lead
--- id, so a delivery Meta repeats is one enquiry. It holds ids and progress only: the parent's answers go to the
--- contact and the lead, never here. Server only (service role): no signed-in user reads or writes it.
+-- id, so a delivery Meta repeats is one enquiry. It holds ids and progress only: the parent's answers go to
+-- their chat (conversations.ad_enquiry) and a note, never here. A form makes a chat, not a lead: staff make the lead. Server only (service role): no signed-in user reads or writes it.
 CREATE TABLE public.meta_leads (
   leadgen_id  text PRIMARY KEY CHECK (leadgen_id ~ '^[0-9]{1,30}$'),
   account_id  uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
@@ -10,7 +10,6 @@ CREATE TABLE public.meta_leads (
   tries       integer NOT NULL DEFAULT 0 CHECK (tries >= 0),
   claimed_at  timestamptz,
   contact_id  uuid REFERENCES public.contacts(id) ON DELETE SET NULL,
-  lead_id     uuid REFERENCES public.leads(id) ON DELETE SET NULL,
   reply_at    timestamptz, -- set BEFORE the first WhatsApp goes out, so a crash can never send it twice
   reply_error text, -- why it did not go out; 'sending' until the send is known to have worked
   last_error  text,
@@ -69,7 +68,43 @@ REVOKE ALL ON FUNCTION public.claim_meta_reply(text) FROM PUBLIC, anon, authenti
 GRANT EXECUTE ON FUNCTION public.claim_meta_leads(text, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.claim_meta_reply(text) TO service_role;
 
--- An ad form we could not turn into a family (no usable phone, or Meta won't let us read it) is told to staff.
+-- The form behind a chat: when it was sent and the parent's answers (src/admissions/lib/ad-enquiry.ts). It marks the chat
+-- as Instagram in the Inbox and fills in "Make this a lead".
+ALTER TABLE public.conversations ADD COLUMN ad_enquiry jsonb
+  CONSTRAINT conversations_ad_enquiry_check CHECK (ad_enquiry IS NULL OR (jsonb_typeof(ad_enquiry) = 'object' AND ad_enquiry ? 'at'));
+
+-- The family with this number, made if new, and no lead (intake_lead always opens one). Same match as intake_lead: an
+-- Indian number also finds a contact saved without 91. A family already with us is not changed.
+CREATE FUNCTION public.ad_contact(p_account_id uuid, p_phone text, p_name text DEFAULT NULL)
+RETURNS uuid
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_contact uuid;
+BEGIN
+  IF p_phone IS NULL OR p_phone !~ '^[0-9]{8,15}$' THEN
+    RAISE EXCEPTION 'A phone number is needed' USING ERRCODE = '22023';
+  END IF;
+  SELECT id INTO v_contact FROM contacts
+    WHERE account_id = p_account_id
+      AND phone_normalized IN (p_phone, CASE WHEN p_phone ~ '^91[0-9]{10}$' THEN substr(p_phone, 3) END)
+    ORDER BY phone_normalized = p_phone DESC LIMIT 1;
+  IF v_contact IS NULL THEN
+    BEGIN
+      INSERT INTO contacts (user_id, account_id, phone, name)
+        SELECT owner_user_id, id, '+' || p_phone, nullif(p_name, '') FROM accounts WHERE id = p_account_id
+        RETURNING id INTO v_contact;
+    EXCEPTION WHEN unique_violation THEN
+      SELECT id INTO v_contact FROM contacts WHERE account_id = p_account_id AND phone_normalized = p_phone;
+    END;
+  END IF;
+  RETURN v_contact;
+END $$;
+REVOKE ALL ON FUNCTION public.ad_contact(uuid, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ad_contact(uuid, text, text) TO service_role;
+
+-- An ad form we could not turn into a family (no usable phone, or Meta won't let us read it) is told to staff, and so is a family from an ad who asks for a call back.
 ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
 ALTER TABLE public.notifications
-  ADD CONSTRAINT notifications_type_check CHECK (type IN ('conversation_assigned', 'repeat_family', 'ad_form_problem'));
+  ADD CONSTRAINT notifications_type_check CHECK (type IN ('conversation_assigned', 'repeat_family', 'ad_form_problem', 'call_back'));

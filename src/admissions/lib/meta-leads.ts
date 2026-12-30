@@ -1,9 +1,10 @@
 // Instagram and Facebook ad forms (ADR 0061). A parent sends the form inside the ad; Meta tells our webhook the lead's
-// id; we store the id, read the answers from Meta, open the enquiry through the one door (intake) and send the first
-// WhatsApp template. The 5-minute cron retries whatever didn't finish. Setup for Nimish: docs/meta-ads-setup.md.
+// id; we store the id, read the answers from Meta, open the parent's chat with those answers on it and send the first
+// WhatsApp template. No lead is made: staff make one from the chat (make-lead.tsx). The 5-minute cron retries whatever didn't finish. Setup for Nimish: docs/meta-ads-setup.md.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { sendTemplate } from "./booking";
+import { type AdEnquiry, campusOfGrade } from "./ad-enquiry";
 import { AD_SOURCE, intake, parseDob, phoneDigits } from "./intake";
 
 type Fetch = typeof fetch;
@@ -85,8 +86,8 @@ export function readAdForm(fieldData: unknown): AdForm {
   const parent = find(/^full name$/)?.value ?? (parts || find(/parent|your name|^name$/, CHILD)?.value);
   const dobRaw = find(DOB)?.value;
   const grade = find(GRADE, DOB)?.value.replace(/_/g, " ");
-  // The form asks for a band ("Nursery - SKG", "Grades 1–5"), which is no single grade but does name the campus.
-  const campus = /nursery|play ?group|\bpg\b|kg\b|\bk[12]\b/i.test(grade ?? "") ? "neev" : /^(grades?|class)? ?[1-5]\b/i.test(grade ?? "") ? "gurukul" : undefined;
+  // the form asks for a band ("Nursery - SKG", "Grades 1–5"), which is no single grade but does name the campus
+  const campus = campusOfGrade(grade);
   return {
     phone: phone?.value,
     parent: parent?.slice(0, 120),
@@ -103,7 +104,6 @@ interface MetaLeadRow extends LeadRef {
   account_id: string;
   tries: number;
   contact_id: string | null;
-  lead_id: string | null;
   reply_at: string | null;
 }
 
@@ -137,13 +137,14 @@ async function addNote(db: SupabaseClient, accountId: string, ownerId: string, c
   await must(db.from("contact_notes").insert({ account_id: accountId, user_id: ownerId, contact_id: contactId, note_text: text }));
 }
 
-/** The parent's chat, made if they never wrote (one per family, unique index). */
-async function openChat(db: SupabaseClient, accountId: string, ownerId: string, contactId: string): Promise<void> {
+/** The parent's chat, made if they never wrote (one per family, unique index), with this form on it. */
+async function openChat(db: SupabaseClient, accountId: string, ownerId: string, contactId: string, ad: AdEnquiry): Promise<void> {
   await must(
     db
       .from("conversations")
       .upsert({ account_id: accountId, user_id: ownerId, contact_id: contactId }, { onConflict: "account_id,contact_id", ignoreDuplicates: true }),
   );
+  await must(db.from("conversations").update({ ad_enquiry: ad }).eq("account_id", accountId).eq("contact_id", contactId));
 }
 
 async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, fetchImpl: Fetch): Promise<Obj> {
@@ -166,36 +167,41 @@ async function work(db: SupabaseClient, row: MetaLeadRow, cfg: MetaLeadsConfig, 
     return { status: "no_phone" };
   }
 
+  const sentAt = Date.parse(String(lead.created_time ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   const owner = await ownerOf(db, row.account_id);
   let contactId = row.contact_id;
   if (!contactId) {
     const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date());
-    const got = await intake(db, row.account_id, {
-      phone: form.phone,
-      parent: form.parent,
-      child: form.child,
-      dob: form.dob,
-      grade: form.grade,
-      campus: form.campus,
-      area: form.area,
-      sources: [AD_SOURCE],
-      note: `Enquired again through an Instagram or Facebook ad, ${day}.`,
-      fill: false, // anyone can type any number in an ad form: a family already with us is never changed
-    });
-    contactId = got.contact_id;
+    contactId = (await must(
+      db.rpc("ad_contact", { p_account_id: row.account_id, p_phone: phoneDigits(form.phone), p_name: form.parent ?? null }),
+    )) as string;
+    const { phone: _phone, ...answers } = form;
+    const open = await must(db.from("leads").select("id").eq("contact_id", contactId).is("exit", null).is("admitted_at", null).limit(1));
+    const on_lead = Boolean(open?.length);
+    const at = new Date(Number.isNaN(sentAt) ? Date.now() : sentAt).toISOString();
+    await openChat(db, row.account_id, owner, contactId, { ...answers, at, on_lead });
+    if (on_lead)
+      // their lead gets the "enquired again" note and the bell, as from the website
+      await intake(db, row.account_id, {
+        contactId,
+        child: form.child,
+        dob: form.dob,
+        grade: form.grade,
+        sources: [AD_SOURCE],
+        note: `Enquired again through an Instagram or Facebook ad, ${day}.`,
+        fill: false, // anyone can type any number in an ad form: a family already with us is never changed
+      });
     // Before the row knows its family: a retry may then write this note twice, but never lose the answers.
     if (form.answers) await addNote(db, row.account_id, owner, contactId, `From the ad form, ${day}. ${form.answers}`);
-    await must(db.from("meta_leads").update({ contact_id: contactId, lead_id: got.lead_id }).eq("leadgen_id", row.leadgen_id));
+    await must(db.from("meta_leads").update({ contact_id: contactId }).eq("leadgen_id", row.leadgen_id));
   }
 
-  const sentAt = Date.parse(String(lead.created_time ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   const late = Number.isNaN(sentAt) || Date.now() - sentAt > REPLY_WITHIN_MS;
   const approved = await must(
     db.from("message_templates").select("id").eq("account_id", row.account_id).eq("name", AD_TEMPLATE).eq("status", "APPROVED").limit(1),
   );
   let why: string | null = late ? "the form reached us more than a day after it was sent" : approved?.length ? null : `the template ${AD_TEMPLATE} is not approved yet`;
   if (!why) {
-    await openChat(db, row.account_id, owner, contactId);
     if (await must(db.rpc("claim_meta_reply", { p_leadgen_id: row.leadgen_id }))) {
       const ok = await sendTemplate(db, { account_id: row.account_id, contact_id: contactId, owner_id: owner }, AD_TEMPLATE);
       if (!ok) why = "WhatsApp refused it";

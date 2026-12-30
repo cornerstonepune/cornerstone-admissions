@@ -58,4 +58,20 @@ describe("meta_leads (ADR 0061)", () => {
       expect(await reply(t, "2")).toBe(true);
       expect(await reply(t, "1")).toBe(false);
     }));
+
+  it("finds or makes the family from its number, changing nothing and making no lead", () =>
+    tx(async (t) => {
+      const a = await account(t);
+      const find = async (phone: string, name: string) =>
+        (await t`select ad_contact(${a.accountId}, ${phone}, ${name}) as id`)[0].id as string;
+      const made = await find("919800000001", "Asha");
+      expect(await find("919800000001", "Someone else")).toBe(made);
+      expect(await t`select phone, name from contacts where id = ${made}`).toMatchObject([{ phone: "+919800000001", name: "Asha" }]);
+      const [old] = await t`insert into contacts (account_id, user_id, phone) values (${a.accountId}, ${a.ownerId}, '9800000002') returning id`;
+      expect(await find("919800000002", "Ravi")).toBe(old.id); // saved without 91
+      expect(await t`select 1 from leads where account_id = ${a.accountId}`).toHaveLength(0);
+      expect(await errorOf(t, (s) => s`select ad_contact(${a.accountId}, 'abc')`)).toMatchObject({ code: "22023" });
+      await actAs(t, await member(t, a.accountId, "admin"));
+      expect(await errorOf(t, (s) => s`select ad_contact(${a.accountId}, '919800000003')`)).toMatchObject({ code: "42501" });
+    }));
 });

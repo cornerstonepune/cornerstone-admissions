@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHead } from "@/admissions/components/page-head";
+import { NoLeadBar } from "@/admissions/components/make-lead";
 import { NewChat } from "@/admissions/components/new-chat";
 import { PhoneAlerts } from "@/admissions/components/phone-alerts";
 import {
@@ -25,7 +26,7 @@ import {
 import type { Conversation, Message, Contact, ConversationStatus } from "@/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ConversationList } from "@/components/inbox/conversation-list";
-import { parseInboxFilter } from "@/lib/inbox/inbox-filters";
+import { hasNoLead, parseInboxFilter } from "@/lib/inbox/inbox-filters";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { toast } from "sonner";
@@ -205,7 +206,13 @@ function InboxPageInner() {
           // realtime payloads never carry.
           return prev.map((c) =>
             c.id === fetched.id
-              ? { ...c, contact: c.contact ?? fetched.contact }
+              ? {
+                  ...c,
+                  // the family's leads and child are only as fresh as the last read (ADR 0061)
+                  contact: c.contact
+                    ? { ...c.contact, lead_marks: fetched.contact?.lead_marks, child_name: fetched.contact?.child_name }
+                    : fetched.contact,
+                }
               : c,
           );
         }
@@ -214,6 +221,33 @@ function InboxPageInner() {
     } finally {
       hydratingConvIdsRef.current.delete(convId);
     }
+  }, []);
+
+  // Admissions (ADR 0061): a parent's first message makes their lead a few seconds after it lands here, and leads send no
+  // realtime event. So while a chat has no lead, look again 5 seconds after its last event.
+  const leadChecksRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const hasLeadIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    hasLeadIdsRef.current = new Set(conversations.filter((c) => c.contact?.lead_marks?.length).map((c) => c.id));
+  }, [conversations]);
+  const checkLeadSoon = useCallback(
+    (convId: string) => {
+      if (hasLeadIdsRef.current.has(convId)) return;
+      const timers = leadChecksRef.current;
+      clearTimeout(timers.get(convId));
+      timers.set(
+        convId,
+        setTimeout(() => {
+          timers.delete(convId);
+          void hydrateConversation(convId);
+        }, 5000),
+      );
+    },
+    [hydrateConversation],
+  );
+  useEffect(() => {
+    const timers = leadChecksRef.current;
+    return () => timers.forEach(clearTimeout);
   }, []);
 
   // Check WhatsApp connection status on mount
@@ -260,6 +294,7 @@ function InboxPageInner() {
   const handleMessageEvent = useCallback(
     (event: { eventType: string; new: Message; old: Partial<Message> }) => {
       const newMsg = event.new;
+      if (event.eventType === "INSERT") checkLeadSoon(newMsg.conversation_id);
 
       if (event.eventType === "INSERT") {
         // Add to messages if it belongs to active conversation
@@ -308,7 +343,7 @@ function InboxPageInner() {
         );
       }
     },
-    [activeConversation, hydrateConversation]
+    [activeConversation, hydrateConversation, checkLeadSoon]
   );
 
   // Handle realtime conversation events
@@ -319,6 +354,7 @@ function InboxPageInner() {
       old: Partial<Conversation>;
     }) => {
       const conv = event.new;
+      if (event.eventType === "INSERT" || event.eventType === "UPDATE") checkLeadSoon(conv.id);
 
       if (event.eventType === "INSERT") {
         // Prepend immediately for snappy UX so the new conv shows in the
@@ -370,7 +406,7 @@ function InboxPageInner() {
         }
       }
     },
-    [activeConversation, hydrateConversation]
+    [activeConversation, hydrateConversation, checkLeadSoon]
   );
 
   // Subscribe to realtime. The `isConnected` flag below feeds the
@@ -622,6 +658,9 @@ function InboxPageInner() {
   const emailFamilies = conversations.filter((c) => emailIds.has(c.id)).length;
   const conversationIds = useMemo(() => conversations.map((c) => c.id), [conversations]);
   const whatsappIds = useWhatsAppIds(conversationIds, emailIds, resyncToken);
+  // Instagram ad forms (ADR 0061), and the open chat as the list holds it: a reload brings its new lead
+  const adIds = useMemo(() => new Set(conversations.filter((c) => c.ad_enquiry).map((c) => c.id)), [conversations]);
+  const listed = conversations.find((c) => c.id === activeConversation?.id);
   // staff, no-reply and notification senders sit one press away inside Not linked, never in its count
   const unlinkedPeople = inboxEmail.unlinked.filter((u) => !isQuietSender(u.party)).length;
 
@@ -645,6 +684,7 @@ function InboxPageInner() {
             all={conversations.length}
             whatsapp={whatsappIds.size}
             email={emailFamilies + unlinkedPeople}
+            instagram={adIds.size}
             unlinked={unlinkedPeople}
           />
           <div className="ml-auto flex flex-wrap items-center gap-[var(--space-2)]">
@@ -701,7 +741,7 @@ function InboxPageInner() {
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
-            onlyIds={channel === "email" ? emailIds : channel === "whatsapp" ? whatsappIds : null}
+            onlyIds={channel === "email" ? emailIds : channel === "whatsapp" ? whatsappIds : channel === "instagram" ? adIds : null}
             emailAt={inboxEmail.emailAt}
           />
           </div>
@@ -756,7 +796,7 @@ function InboxPageInner() {
         >
           <MessageThread
             conversation={activeConversation}
-            contact={activeContact}
+            contact={listed?.contact ?? activeContact}
             messages={messages}
             onMessagesLoaded={handleMessagesLoaded}
             onOlderMessagesLoaded={handleOlderMessagesLoaded}
@@ -770,6 +810,7 @@ function InboxPageInner() {
             contactPanelOpen={contactPanelOpen}
             onToggleContactPanel={handleToggleContactPanel}
             extraItems={familyEmail.extraItems}
+            notice={listed && hasNoLead(listed) ? <NoLeadBar key={listed.id} conversation={listed} onMade={handleManualRefresh} /> : null}
             composerHeader={familyEmail.composerHeader}
             composer={familyEmail.composer}
           />

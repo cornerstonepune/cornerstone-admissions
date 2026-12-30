@@ -8,10 +8,10 @@ import {
   matchesContactFilters,
   normalizeConversations,
 } from "@/lib/inbox/conversations";
-import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { applyInboxFilter, hasNoLead, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, Tag } from "@/types";
-import { Search, ChevronDown, X, Mail, MessageCircle } from "lucide-react";
+import { Search, ChevronDown, X, Mail, Megaphone, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { shortWhen } from "@/admissions/lib/short-when";
 import { Input } from "@/components/ui/input";
@@ -60,6 +60,7 @@ export function ConversationList({
     { label: t("filterAll"), value: "all" },
     { label: t("filterUnread"), value: "unread" },
     { label: t("filterWaiting"), value: "waiting" },
+    { label: t("filterNoLead"), value: "no_lead" },
     { label: t("filterUnassigned"), value: "unassigned" },
     { label: t("filterExpiring"), value: "expiring" },
     { label: t("filterOpen"), value: "open" },
@@ -503,6 +504,13 @@ function ConversationItem({
             )}
             <span className="min-w-0 truncate">{conversation.last_message_text || t("noMessagesYet")}</span>
           </p>
+          {/* admissions (ADR 0061): an ad form's chat, and any chat nobody has made a lead of yet */}
+          {conversation.ad_enquiry || hasNoLead(conversation) ? (
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caption font-semibold">
+              {conversation.ad_enquiry ? <Megaphone aria-label="From an Instagram ad" className="h-3 w-3 text-[var(--action)]" /> : null}
+              {hasNoLead(conversation) ? <span className="text-[var(--state-wait)]">No lead</span> : null}
+            </span>
+          ) : null}
           {/* one small mark at most: the unread count (status lives in the thread header) */}
           {conversation.unread_count > 0 && (
             <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--state-ok)] px-1.5 text-caption font-semibold tabular-nums text-[var(--ground)]">

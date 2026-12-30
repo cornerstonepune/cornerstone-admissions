@@ -6,7 +6,8 @@ _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 **Milestone:** M7 live for testing · **Branch:** claude/project-thread-2d3wux
 
 ## State (ADR 0061, Instagram ad forms)
-- An Instagram/Facebook ad form opens the enquiry (source Instagram and Facebook) and sends template `ad_enquiry_received` once.
+- An Instagram/Facebook ad form opens an Inbox chat (no lead) and sends template `ad_enquiry_received` once. Staff press
+  Make this a lead in the chat; the button is in every chat with no lead. Inbox: Instagram tag, No lead yet filter.
 - Live needs, in order: migration 137 hand-applied, manual deploy, the template approved by Meta, docs/meta-ads-setup.md.
 - Unverified until then: that Meta lets the app read real leads with standard access (no app review).
 

@@ -1,11 +1,12 @@
 // ADR 0061 · Instagram and Facebook ad forms: which leads a webhook names, what a form's answers become, and that a
-// form opens the enquiry and sends the first WhatsApp once. The claims themselves are tests/db/meta-leads.test.ts.
+// form opens a chat (not a lead) and sends the first WhatsApp once. The claims themselves are tests/db/meta-leads.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   row: {} as Record<string, unknown>,
   approved: true,
   replyFree: true,
+  openLead: false,
   lastError: null as string | null,
   writes: [] as { table: string; op: string; row: unknown }[],
   intake: vi.fn(),
@@ -14,7 +15,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/automations/admin-client", () => ({
   supabaseAdmin: () => ({
-    rpc: async (fn: string) => ({ data: fn === "claim_meta_leads" ? [h.row] : h.replyFree, error: null }),
+    rpc: async (fn: string) => ({ data: fn === "claim_meta_leads" ? [h.row] : fn === "ad_contact" ? "c" : h.replyFree, error: null }),
     from: (table: string) => {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "is", "not", "order", "limit", "single"]) q[m] = () => q;
@@ -22,6 +23,7 @@ vi.mock("@/lib/automations/admin-client", () => ({
       const data: Record<string, unknown> = {
         accounts: { owner_user_id: "owner" },
         profiles: [{ user_id: "lakshmi" }],
+        leads: h.openLead ? [{ id: "l" }] : [],
         meta_leads: [{ reply_error: h.lastError }],
         message_templates: h.approved ? [{ id: "t" }] : [],
       };
@@ -50,8 +52,9 @@ const wrote = (table: string) => h.writes.filter((w) => w.table === table).map((
 beforeEach(() => {
   h.writes = [];
   h.approved = h.replyFree = true;
+  h.openLead = false;
   h.lastError = null;
-  h.row = { leadgen_id: "1", account_id: "acc", tries: 1, contact_id: null, lead_id: null };
+  h.row = { leadgen_id: "1", account_id: "acc", tries: 1, contact_id: null };
   h.intake.mockReset().mockResolvedValue({ contact_id: "c", lead_id: "l", created: true });
   h.send.mockReset().mockResolvedValue(true);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -111,13 +114,25 @@ describe("readAdForm", () => {
 });
 
 describe("runMetaLeads", () => {
-  it("opens the enquiry as Instagram and Facebook, never changing a known family, and sends the template once", async () => {
+  it("opens a chat with the answers on it, makes no lead, and sends the template once", async () => {
     const fetched = meta();
     expect(await runMetaLeads("1", fetched, CFG)).toEqual({ done: 1, failed: 0 });
     expect(String(fetched.mock.calls[0][0])).not.toContain("EAAsecret"); // the token never sits in an address
-    expect(h.intake.mock.calls[0][2]).toMatchObject({ phone: "+919800000001", sources: ["insta_fb"], fill: false });
+    expect(h.intake).not.toHaveBeenCalled();
+    expect(wrote("conversations")).toEqual([
+      { account_id: "acc", user_id: "owner", contact_id: "c" },
+      { ad_enquiry: expect.objectContaining({ at: expect.any(String), parent: "Asha Test", grade: "grade 2", campus: "gurukul" }) },
+    ]);
+    expect(JSON.stringify(wrote("conversations"))).not.toContain("9800000001");
     expect(h.send).toHaveBeenCalledExactlyOnceWith(expect.anything(), { account_id: "acc", contact_id: "c", owner_id: "owner" }, "ad_enquiry_received");
     expect(wrote("meta_leads").at(-1)).toMatchObject({ status: "done", reply_error: null });
+  });
+  it("puts a family with an open lead on that lead, never changing it", async () => {
+    h.openLead = true;
+    await runMetaLeads("1", meta(), CFG);
+    expect(wrote("conversations")[1]).toMatchObject({ ad_enquiry: { on_lead: true } });
+    expect(h.intake.mock.calls[0][2]).toMatchObject({ contactId: "c", sources: ["insta_fb"], fill: false });
+    expect(h.send).toHaveBeenCalledOnce();
   });
   it("sends nothing when the family had it already", async () => {
     h.replyFree = false;
@@ -131,19 +146,19 @@ describe("runMetaLeads", () => {
   });
   it("keeps the answers before it marks the family as done", async () => {
     await runMetaLeads("1", meta(), CFG);
-    expect(h.writes.slice(0, 2).map((w) => w.table)).toEqual(["contact_notes", "meta_leads"]);
+    expect(h.writes.slice(0, 4).map((w) => w.table)).toEqual(["conversations", "conversations", "contact_notes", "meta_leads"]);
     expect(wrote("contacts")).toEqual([]);
   });
   it("doesn't open or note the family again on a retry", async () => {
     h.row = { ...h.row, contact_id: "c", tries: 2 };
     await runMetaLeads("1", meta(), CFG);
-    expect(h.intake).not.toHaveBeenCalled();
+    expect(wrote("conversations")).toEqual([]);
     expect(wrote("contact_notes")).toEqual([]);
     expect(h.send).toHaveBeenCalledOnce();
   });
   it("files a form older than a day with a note to call, not a message", async () => {
     await runMetaLeads("1", meta(FORM, "2026-01-01T00:00:00+0000"), CFG);
-    expect(h.intake).toHaveBeenCalledOnce();
+    expect(wrote("conversations")).toHaveLength(2);
     expect(h.send).not.toHaveBeenCalled();
     expect(JSON.stringify(wrote("contact_notes"))).toContain("more than a day");
   });
@@ -160,7 +175,7 @@ describe("runMetaLeads", () => {
   });
   it("tells staff about a form with no usable phone", async () => {
     await runMetaLeads("1", meta([{ name: "phone_number", values: ["123"] }]), CFG);
-    expect(h.intake).not.toHaveBeenCalled();
+    expect(wrote("conversations")).toEqual([]);
     expect(wrote("notifications")).toHaveLength(1);
     expect(wrote("meta_leads").at(-1)).toMatchObject({ status: "no_phone" });
   });

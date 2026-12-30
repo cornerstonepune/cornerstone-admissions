@@ -173,6 +173,37 @@ $$;
 
 
 --
+-- Name: ad_contact(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ad_contact(p_account_id uuid, p_phone text, p_name text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $_$
+DECLARE
+  v_contact uuid;
+BEGIN
+  IF p_phone IS NULL OR p_phone !~ '^[0-9]{8,15}$' THEN
+    RAISE EXCEPTION 'A phone number is needed' USING ERRCODE = '22023';
+  END IF;
+  SELECT id INTO v_contact FROM contacts
+    WHERE account_id = p_account_id
+      AND phone_normalized IN (p_phone, CASE WHEN p_phone ~ '^91[0-9]{10}$' THEN substr(p_phone, 3) END)
+    ORDER BY phone_normalized = p_phone DESC LIMIT 1;
+  IF v_contact IS NULL THEN
+    BEGIN
+      INSERT INTO contacts (user_id, account_id, phone, name)
+        SELECT owner_user_id, id, '+' || p_phone, nullif(p_name, '') FROM accounts WHERE id = p_account_id
+        RETURNING id INTO v_contact;
+    EXCEPTION WHEN unique_violation THEN
+      SELECT id INTO v_contact FROM contacts WHERE account_id = p_account_id AND phone_normalized = p_phone;
+    END;
+  END IF;
+  RETURN v_contact;
+END $_$;
+
+
+--
 -- Name: admissions_report(uuid, timestamp with time zone, timestamp with time zone, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -858,7 +889,6 @@ CREATE TABLE public.meta_leads (
     tries integer DEFAULT 0 NOT NULL,
     claimed_at timestamp with time zone,
     contact_id uuid,
-    lead_id uuid,
     reply_at timestamp with time zone,
     reply_error text,
     last_error text,
@@ -3741,6 +3771,8 @@ CREATE TABLE public.conversations (
     last_inbound_at timestamp with time zone,
     last_reply_at timestamp with time zone,
     closed_at timestamp with time zone,
+    ad_enquiry jsonb,
+    CONSTRAINT conversations_ad_enquiry_check CHECK (((ad_enquiry IS NULL) OR ((jsonb_typeof(ad_enquiry) = 'object'::text) AND (ad_enquiry ? 'at'::text)))),
     CONSTRAINT conversations_status_check CHECK ((status = ANY (ARRAY['open'::text, 'pending'::text, 'closed'::text])))
 );
 
@@ -4170,7 +4202,7 @@ CREATE TABLE public.notifications (
     body text,
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notifications_type_check CHECK ((type = ANY (ARRAY['conversation_assigned'::text, 'repeat_family'::text, 'ad_form_problem'::text])))
+    CONSTRAINT notifications_type_check CHECK ((type = ANY (ARRAY['conversation_assigned'::text, 'repeat_family'::text, 'ad_form_problem'::text, 'call_back'::text])))
 );
 
 ALTER TABLE ONLY public.notifications REPLICA IDENTITY FULL;
@@ -6701,14 +6733,6 @@ ALTER TABLE ONLY public.meta_leads
 
 ALTER TABLE ONLY public.meta_leads
     ADD CONSTRAINT meta_leads_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES public.contacts(id) ON DELETE SET NULL;
-
-
---
--- Name: meta_leads meta_leads_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.meta_leads
-    ADD CONSTRAINT meta_leads_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
 
 
 --

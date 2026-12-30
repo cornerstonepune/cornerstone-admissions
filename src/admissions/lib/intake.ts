@@ -1,6 +1,7 @@
 // One door (M4, #67, ADR 0031). Every way an enquiry arrives (WhatsApp, staff quick-add, the website form) ends in
 // intake(): the phone in any format becomes M7's normalised digits, the date of birth picks the campus from the campus
 // settings, and intake_lead (migration 119) finds-or-creates the contact and opens or reuses its one lead in Enquiry.
+import { adChatWithoutLead } from "./ad-enquiry";
 import { splitDaycare } from "./grades";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -166,9 +167,33 @@ async function callBack(db: SupabaseClient, accountId: string, leadId: string): 
   if (insErr) throw insErr;
 }
 
+/** The same promise to a family with no lead (they came by an ad form): no lead means no Today list, so everyone's bell. */
+async function callBackBell(db: SupabaseClient, accountId: string, contactId: string, chatId: string): Promise<void> {
+  const { data: told, error } = await db.from("notifications").select("created_at").eq("conversation_id", chatId).eq("type", "call_back").order("created_at", { ascending: false }).limit(1);
+  if (error) throw error;
+  // every message of the same menu chat comes through here: ring once a day, the time we promise the call in
+  if (told?.[0] && Date.now() - Date.parse(told[0].created_at as string) < 24 * 3600_000) return;
+  const { data: people, error: e } = await db.from("profiles").select("user_id").eq("account_id", accountId);
+  if (e) throw e;
+  const { error: insErr } = await db.from("notifications").insert(
+    (people ?? []).map((p) => ({
+      account_id: accountId,
+      user_id: p.user_id,
+      type: "call_back",
+      conversation_id: chatId,
+      contact_id: contactId,
+      created_at: new Date().toISOString(),
+      title: "A family from Instagram asked for a call back",
+      body: CALL_BACK_NOTE,
+    })),
+  );
+  if (insErr) throw insErr;
+}
+
 /** WhatsApp door, called by the webhook on every new inbound message. `source`: the code
  * a QR or link carried, or the ads' (an unknown one, or none, means WhatsApp); the welcome flow's answers (vars child_name, child_dob, area,
- * parent_name) fill the lead. Never throws: a failed intake must not lose the message. */
+ * parent_name) fill the lead. A family who came by an ad form gets no lead by
+ * replying: staff make it from the chat (ADR 0061); a scanned QR still does. Never throws: a failed intake must not lose the message. */
 export async function intakeFromWhatsApp(
   db: SupabaseClient,
   p: { accountId: string; contactId: string; source: string | null; flowRunId?: string },
@@ -178,6 +203,17 @@ export async function intakeFromWhatsApp(
     if (p.flowRunId) {
       const { data } = await db.from("flow_runs").select("vars").eq("id", p.flowRunId).maybeSingle();
       vars = (data?.vars as Record<string, unknown>) ?? {};
+    }
+    if (p.source === null || p.source === AD_SOURCE) {
+      const chat = await adChatWithoutLead(db, p.accountId, p.contactId).catch((e: unknown) => {
+        // better a lead too many than a family lost
+        console.error("[admissions/intake] ad form lookup failed:", e instanceof Error ? e.message : e);
+        return null;
+      });
+      if (chat) {
+        if (vars.menu === CALL_BACK) await callBackBell(db, p.accountId, p.contactId, chat.id);
+        return;
+      }
     }
     const lead = await intake(db, p.accountId, {
       contactId: p.contactId,

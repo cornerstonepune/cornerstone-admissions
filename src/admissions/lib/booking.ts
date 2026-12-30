@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { engineSendTemplate } from "@/lib/automations/meta-send";
-import { intake } from "./intake";
+import { AD_SOURCE, intake, phoneDigits } from "./intake";
 import { safeUrl } from "./meetings";
 
 /**
@@ -206,12 +206,19 @@ async function leadFromBooking(db: SupabaseClient, ev: CalEvent): Promise<string
   const { data: seen, error } = await db.from("visits").select("id").eq("cal_booking_id", ev.booking).limit(1);
   if (error || seen?.length) return null; // a replay books nothing twice
   try {
+    // a family who came by an ad form has no lead until now: it keeps its Instagram source (ADR 0061)
+    const digits = phoneDigits(ev.phone) ?? "";
+    const { data: ad } = await db
+      .from("conversations")
+      .select("ad_enquiry, contact:contacts!inner(phone_normalized)")
+      .eq("account_id", accountId)
+      .in("contact.phone_normalized", [digits, digits.replace(/^91(?=\d{10}$)/, "")]);
     const r = await intake(db, accountId, {
       phone: ev.phone,
       parent: ev.parent ?? undefined,
       child: ev.child ?? undefined,
       grade: ev.grade ?? undefined,
-      sources: ["website"],
+      sources: ad?.some((c) => c.ad_enquiry) ? [AD_SOURCE, "website"] : ["website"],
       note: "Booked a meeting on Cal.com.",
       fill: false,
     });

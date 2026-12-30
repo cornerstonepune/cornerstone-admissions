@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
-import { Bell, CheckCheck, Loader2, Repeat, TriangleAlert, UserPlus } from "lucide-react";
+import { Bell, CheckCheck, Loader2, PhoneCall, Repeat, TriangleAlert, UserPlus } from "lucide-react";
 import { LeadPanel } from "@/admissions/components/lead-panel";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { notificationText } from "@/lib/notifications/notification-text";
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   conversation_assigned: UserPlus,
   repeat_family: Repeat, // admissions: a family with an open lead enquired again (ADR 0033)
+  call_back: PhoneCall, // admissions: a family with no lead asked for a call back (ADR 0061)
   ad_form_problem: TriangleAlert, // admissions: an ad form that didn't become a family (ADR 0061)
 };
 
