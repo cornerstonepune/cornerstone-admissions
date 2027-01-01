@@ -89,7 +89,7 @@ describe("readAdForm", () => {
         { name: "child's_date_of_birth", values: ["14/03/2022"] },
         { name: "city", values: ["Pune"] },
       ]),
-    ).toMatchObject({ phone: "+919800000001", parent: "Asha Test", child: "Mira", dob: "2022-03-14", grade: "grade 2", area: "Pune", answers: expect.stringContaining("email: Asha@Example.com") });
+    ).toMatchObject({ phone: "+919800000001", parent: "Asha Test", child: "Mira", dob: "2022-03-14", grade: "Grade 2", area: "Pune", answers: expect.stringContaining("email: Asha@Example.com") });
   });
   it("reads the school's live form: the grade band names the campus, and every answer is kept", () => {
     const live = (band: string) =>
@@ -104,8 +104,17 @@ describe("readAdForm", () => {
     expect(live("Grades 1–5").campus).toBe("gurukul");
     expect(live("grades_6_and_above.").campus).toBeUndefined();
     expect(live("Grades 1–5").answers).toBe(
-      "which grade are you applying for?: Grades 1–5; when are you planning admission?: next_year; where does your child study currently?: Test School; full name: Asha Test",
+      "which grade are you applying for?: Grades 1–5; when are you planning admission?: Next year; where does your child study currently?: Test School; full name: Asha Test",
     );
+  });
+  it("reads the options as Meta's API really sends them, underscores first (1 Jan 2027)", () => {
+    const f = readAdForm([
+      { name: "which_grade_are_you_applying_for?", values: ["_grades_1–5"] },
+      { name: "when_are_you_planning_admission?", values: ["_mid-year_transfer"] },
+      { name: "email", values: ["asha_test@example.com"] },
+    ]);
+    expect(f).toMatchObject({ grade: "Grades 1–5", campus: "gurukul" });
+    expect(f.answers).toBe("which grade are you applying for?: Grades 1–5; when are you planning admission?: Mid-year transfer; email: asha_test@example.com");
   });
   it("prefers the WhatsApp number, and passes over a yes/no question that says WhatsApp", () => {
     const f = [...FORM, { name: "whatsapp_number", values: ["9800000002"] }, { name: "may_we_message_you_on_whatsapp?", values: ["Yes"] }];
@@ -125,7 +134,7 @@ describe("runMetaLeads", () => {
     expect(h.intake).not.toHaveBeenCalled();
     expect(wrote("conversations")).toEqual([
       { account_id: "acc", user_id: "owner", contact_id: "c" },
-      { ad_enquiry: expect.objectContaining({ at: expect.any(String), parent: "Asha Test", grade: "grade 2", campus: "gurukul" }) },
+      { ad_enquiry: expect.objectContaining({ at: expect.any(String), parent: "Asha Test", grade: "Grade 2", campus: "gurukul" }) },
     ]);
     expect(JSON.stringify(wrote("conversations"))).not.toContain("9800000001");
     expect(h.send).toHaveBeenCalledExactlyOnceWith(expect.anything(), { account_id: "acc", contact_id: "c", owner_id: "owner" }, "ad_enquiry_received");
@@ -160,7 +169,7 @@ describe("runMetaLeads", () => {
       h.chat = { at, answers };
       await runMetaLeads("1", meta(), CFG);
       expect(wrote("conversations")).toHaveLength(2);
-      expect(JSON.stringify(wrote("contact_notes"))).toContain("grade_2");
+      expect(JSON.stringify(wrote("contact_notes"))).toContain("Grade 2");
     }
   });
   it("asks nobody to call a family the welcome menu has answered", async () => {

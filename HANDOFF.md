@@ -2,16 +2,17 @@
 
 _Overwritten at the end of every session. Keep under 30 lines. Facts only._
 
-**Updated:** 2026-12-30 · **By:** Instagram ad forms · **Model:** Opus 5.6
+**Updated:** 2027-01-01 · **By:** Instagram ad forms · **Model:** Opus 5.6
 **Milestone:** M7 live for testing · **Branch:** claude/project-thread-2d3wux
 
 ## State (ADR 0061, Instagram ad forms)
 - An Instagram/Facebook ad form opens an Inbox chat (no lead) and sends template `ad_enquiry_received` once. Staff press
   Make this a lead in the chat; the button is in every chat with no lead. Inbox: Instagram tag, No lead yet filter.
-- LIVE 30 Dec: migration 137 and commit c44b7cc (so everything below is deployed too). Left: Nimish's token and webhook (docs/meta-ads-setup.md, `scripts/connect-instagram.mjs`), the template approved by Meta.
-- "Chat on WhatsApp" after the form (Meta's "Hello! I filled in your form…" message) is filed as the form: one chat, no
-  lead, one first reply whichever comes first (`src/admissions/lib/ad-chat.ts`). No migration. Needs the manual deploy.
-- Unverified until then: that Meta lets the app read real leads with standard access (no app review).
+- LIVE and connected 1 Jan: Nimish's own test form reached the Inbox and the WhatsApp was delivered (9 seconds).
+- This PR: "Grade 6 and above" in the grade list (not in the Admit form) and Insights → Grades families ask about, counting
+  ad families with no lead too (ADR 0053 addendum); form answers in plain words, which also fixes the campus guess; a
+  clearer line for parents who never wrote. No migration. Needs the manual deploy.
+- Not loaded: about 50 forms sent before 1 Jan (Meta Leads Centre has them). Needs Nimish's yes; never message them.
 
 ## Previous session (library updates)
 - Five Dependabot updates in one PR (tailwind-merge, shadcn, next-intl, lucide-react, postgres/prettier). Replaces 150, 151, 152,

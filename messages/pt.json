@@ -397,6 +397,8 @@
     },
     "composer": {
       "draftHint": "Toque em ✨ para redigir uma resposta com IA — você pode editá-la antes de enviar",
+      "neverWroteHint": "Ainda não nos escreveu. Ligue ou envie um modelo.",
+      "neverWrotePlaceholder": "Ainda não escreveu - ligue ou envie um modelo",
       "sessionExpiredHint": "A sessão de 24 horas expirou. Use um modelo para retomar o contato.",
       "templates": "Modelos",
       "readOnlyPlaceholder": "Somente leitura — visualizadores podem navegar, mas não responder",

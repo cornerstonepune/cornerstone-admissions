@@ -20,8 +20,8 @@ export interface AdmitForm {
   parents: AdmitParent[]; // 1 to 3, the first is the lead's parent
 }
 
-/** The console's grade code for the school's word; null = daycare only. */
-export const CONSOLE_GRADE: Record<Grade, string | null> = {
+/** The console's grade code for the school's word; null = daycare only. None for Grade 6 and above: no child can be admitted to it. */
+export const CONSOLE_GRADE: Partial<Record<Grade, string | null>> = {
   Daycare: null,
   PG: "PG",
   Nursery: "N",
@@ -133,7 +133,7 @@ export function consoleBody(leadId: string, by: string, f: AdmitForm) {
     by,
     child: f.child,
     year: f.year,
-    grade: CONSOLE_GRADE[f.grade],
+    grade: CONSOLE_GRADE[f.grade] ?? null,
     campus: f.campus || null,
     daycare: f.daycare,
     joins_on: f.joins_on || null,

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
 import { GRADES } from "@/admissions/lib/grades";
+import { plainAnswer } from "@/admissions/lib/ad-enquiry";
 import { shortWhen } from "@/admissions/lib/short-when";
 import type { Conversation } from "@/types";
 
@@ -30,7 +31,7 @@ const said = (answers = "") =>
   answers
     .split("; ")
     .filter((a) => a && !/^[^:]*\bname\b[^:]*:/.test(a))
-    .map((a) => a.replace(/^[^:]*: /, ""));
+    .map((a) => plainAnswer(a.replace(/^[^:]*: /, "")));
 
 export function NoLeadBar({ conversation, onMade }: { conversation: Conversation; onMade: () => void }) {
   const { accountRole } = useAuth();

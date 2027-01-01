@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { GRADES } from "@/admissions/lib/grades";
+import { GRADES, HIGHER } from "@/admissions/lib/grades";
 import { admitYears, CAMPUSES, NEEDS_CAMPUS, parseAdmitForm, prefill, yearOf, type AdmitForm, type AdmitParent } from "@/admissions/lib/admit-form";
 
 import { StatusChip } from "./parts";
@@ -179,7 +179,8 @@ function AdmitFormFields({
           "admit-grade",
           "Grade",
           <select id="admit-grade" value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value as AdmitForm["grade"] })} className={field}>
-            {GRADES.map((g) => (
+            {form.grade === HIGHER ? <option value={HIGHER}>Pick the grade they join</option> : null}
+            {GRADES.filter((g) => g !== HIGHER).map((g) => (
               <option key={g} value={g}>
                 {g === "Daycare" ? "Daycare only" : g}
               </option>

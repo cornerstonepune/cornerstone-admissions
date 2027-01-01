@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBreakdowns, buildFunnel, buildReport, change, type LeadRow, type RawReport } from "./report";
+import { buildBreakdowns, buildFunnel, buildInterest, buildReport, change, type LeadRow, type RawReport } from "./report";
 
 const now = new Date("2026-11-26T10:00:00Z");
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
@@ -84,5 +84,35 @@ describe("buildFunnel and the Leads stat", () => {
     expect(buildReport(raw(10), raw(8), {}).leadsStat).toEqual({ label: "Leads", value: "10", yard: "last period 8 (+25%)" });
     expect(buildReport(raw(6), raw(8), {}).leadsStat.yard).toBe("last period 8 (−25%)");
     expect(change(5, 0)).toBe("");
+  });
+});
+
+describe("buildInterest: which grades families ask about, lead or not", () => {
+  it("counts each family once per group, the lead's grade over the form's", () => {
+    const r = buildInterest(
+      [
+        { contact_id: "a", grade: "Grade 6 and above" },
+        { contact_id: "b", grade: null }, // a lead with no grade: the form says it
+        { contact_id: "c", grade: "Nursery" }, // staff corrected what the form said
+        { contact_id: "d", grade: "Grade 2" },
+        { contact_id: "d", grade: "PG" }, // two children
+        { contact_id: "e", grade: null },
+      ],
+      [
+        { contact_id: "a", grade: "Grades 6 and above." },
+        { contact_id: "b", grade: "Grades 6 and above." },
+        { contact_id: "c", grade: "Grades 1–5" },
+        { contact_id: "f", grade: "Grades 6 and above." }, // no lead
+      ],
+    );
+    expect(r.groups).toEqual([
+      { label: "Playgroup to K2", families: 2, leads: 2 },
+      { label: "Grades 1 to 5", families: 1, leads: 1 },
+      { label: "Grade 6 and above", families: 3, leads: 2 },
+    ]);
+    expect(r.take).toBe("3 of 5 families asked about Grade 6 and above.");
+  });
+  it("says when nobody has", () => {
+    expect(buildInterest([{ contact_id: "a", grade: null }], [])).toEqual({ groups: [], take: "No family has named a grade in this period yet." });
   });
 });

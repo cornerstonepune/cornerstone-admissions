@@ -29,6 +29,14 @@ export function needsLead(ad: AdEnquiry | null | undefined, leads: LeadMark[]): 
   return leads.every((l) => Date.parse(l.created_at) < Date.parse(ad.at));
 }
 
+/** An answer picked from a list, as Meta's API sends it ("_mid-year_transfer"), in plain words. Typed answers keep theirs. */
+export function plainAnswer(raw: string): string {
+  const s = raw.trim();
+  if (!s.includes("_") || /[\sA-Z@]/.test(s)) return s;
+  const words = s.replace(/_+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The campus setting's tag for a grade or a band of grades, or undefined when it names neither campus. */
 export const campusOfGrade = (grade: string | null | undefined): "neev" | "gurukul" | undefined =>
   /nursery|play ?group|\bpg\b|kg\b|\bk[12]\b/i.test(grade ?? "")

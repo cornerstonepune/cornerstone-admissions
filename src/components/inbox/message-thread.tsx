@@ -1348,6 +1348,7 @@ export function MessageThread({
       {composer ?? <MessageComposer
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
+        neverWrote={!messages.some((m) => m.sender_type === "customer")}
         onSend={handleSend}
         onSendMedia={handleSendMedia}
         onSendInteractive={handleSendInteractive}

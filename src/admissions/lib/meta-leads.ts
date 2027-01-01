@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import { sendTemplate } from "./booking";
-import { type AdEnquiry, campusOfGrade } from "./ad-enquiry";
+import { type AdEnquiry, campusOfGrade, plainAnswer } from "./ad-enquiry";
 import { AD_SOURCE, intake, parseDob, phoneDigits } from "./intake";
 
 type Fetch = typeof fetch;
@@ -72,7 +72,7 @@ export function readAdForm(fieldData: unknown): AdForm {
   const fields = list(fieldData)
     .map((f) => ({
       name: String(obj(f).name ?? "").toLowerCase().replace(/[_\s]+/g, " ").trim().slice(0, 150),
-      value: list(obj(f).values).map(String).join(", ").trim().slice(0, 200),
+      value: list(obj(f).values).map((v) => plainAnswer(String(v))).join(", ").trim().slice(0, 200),
     }))
     .filter((f) => f.name && f.value);
   const find = (re: RegExp, not?: RegExp) => fields.find((f) => re.test(f.name) && !not?.test(f.name));
@@ -85,7 +85,7 @@ export function readAdForm(fieldData: unknown): AdForm {
   const parts = [find(/^first name$/)?.value, find(/^last name$/)?.value].filter(Boolean).join(" ");
   const parent = find(/^full name$/)?.value ?? (parts || find(/parent|your name|^name$/, CHILD)?.value);
   const dobRaw = find(DOB)?.value;
-  const grade = find(GRADE, DOB)?.value.replace(/_/g, " ");
+  const grade = find(GRADE, DOB)?.value;
   // the form asks for a band ("Nursery - SKG", "Grades 1–5"), which is no single grade but does name the campus
   const campus = campusOfGrade(grade);
   return {

@@ -1,7 +1,11 @@
+import { campusOfGrade } from "./ad-enquiry";
+
 // The school's grades for admissions, and nothing else (Nimish, 11 Dec; ADR 0053): Daycare, PG, Nursery, K1, K2,
-// Grade 1 to Grade 5. Every place a grade is entered picks from this list; old free-text values are read through
+// Grade 1 to Grade 5, and "Grade 6 and above" for families asking about grades the school doesn't run yet (1 Jan 2027: to
+// see how many want them; it is never a grade a child can be admitted to). Every place a grade is entered picks from this list; old free-text values are read through
 // toGrade so the board, filters and reports show the school's words even before the data is cleaned.
-export const GRADES = ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5"] as const;
+export const HIGHER = "Grade 6 and above";
+export const GRADES = ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", HIGHER] as const;
 export type Grade = (typeof GRADES)[number];
 
 const SAME: Record<string, Grade> = {
@@ -23,9 +27,10 @@ const SAME: Record<string, Grade> = {
 
 /** The school's grade for a typed value, or null when it isn't one (e.g. "Playgroup + Daycare", which needs a person). */
 export function toGrade(raw: string | null | undefined): Grade | null {
-  const s = (raw ?? "").trim().toLowerCase().replace(/[.\-_]+/g, " ").replace(/\s+/g, " ");
+  const s = (raw ?? "").toLowerCase().replace(/[.\-_]+/g, " ").replace(/\s+/g, " ").trim();
   if (!s) return null;
   if (SAME[s]) return SAME[s];
+  if (/^(?:grades?|class|std|g)? ?6 ?(?:\+|and above|& above|onwards)$/.test(s)) return HIGHER; // as the Instagram form writes it
   const n = /^(?:grade|class|std|g)? ?([1-5])$/.exec(s);
   return n ? (`Grade ${n[1]}` as Grade) : null;
 }
@@ -38,4 +43,14 @@ export function splitDaycare(raw: string | null | undefined): { grade: Grade | n
   const s = (raw ?? "").trim();
   const m = /^(.*?)\s*(?:\+|&|\band\b|\bwith\b)\s*day\s*care\s*$/i.exec(s);
   return m ? { grade: toGrade(m[1]), daycare: true } : { grade: toGrade(s), daycare: false };
+}
+
+/** The three groups the ad form asks about, for counting interest: a lead's grade or a form's band, or null if neither. */
+export const BANDS = ["Playgroup to K2", "Grades 1 to 5", HIGHER] as const;
+export function bandOf(raw: string | null | undefined): (typeof BANDS)[number] | null {
+  const s = (raw ?? "").replace(/_/g, " ").trim();
+  if (splitDaycare(s).grade === HIGHER || /^(?:grades?|class|std|g)?\s*(?:[6-9]|1[0-2])\b/i.test(s)) return HIGHER;
+  if (/daycare/i.test(s)) return BANDS[0];
+  const campus = campusOfGrade(splitDaycare(s).grade ?? s);
+  return campus === "neev" ? BANDS[0] : campus === "gurukul" ? BANDS[1] : null;
 }
