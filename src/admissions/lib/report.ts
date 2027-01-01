@@ -1,7 +1,7 @@
 // S-report (M7, #71, ADR 0027). The database counts (admissions_report, migration 116, from leads and stage history);
 // this file only says what to notice: the takeaway line, the worst stage or source, and each number's yardstick,
 // which is the same number for the period before.
-import { gradeLabel } from "./grades";
+import { BANDS, bandOf, gradeLabel, HIGHER } from "./grades";
 import { addDays, addMonths, format, startOfMonth, startOfYear, subDays, subYears } from "date-fns";
 
 import { happenedHere, isStuck } from "@/admissions/lib/pipeline";
@@ -126,6 +126,32 @@ export interface LeadRow {
   imported_at: string | null;
   grade: string | null;
   campus_id: string | null;
+}
+
+/** An ad form on a family's chat (conversations.ad_enquiry). Most never become leads (ADR 0061). */
+export interface AdRow {
+  contact_id: string;
+  grade: string | null;
+}
+
+/** Families asking about each group of grades in the period, a lead or not: each family once per group, by its leads' grades,
+ *  or by its ad form when no lead says one. */
+export function buildInterest(leads: { contact_id: string | null; grade: string | null }[], ads: AdRow[]) {
+  const said = leads.flatMap((l) => (l.contact_id && bandOf(l.grade) ? [{ family: l.contact_id, band: bandOf(l.grade)! }] : []));
+  const graded = new Set(said.map((x) => x.family));
+  const isLead = new Set(leads.map((l) => l.contact_id));
+  for (const a of ads) {
+    const band = bandOf(a.grade);
+    if (band && !graded.has(a.contact_id)) said.push({ family: a.contact_id, band });
+  }
+  const groups = BANDS.map((band) => {
+    const families = [...new Set(said.filter((x) => x.band === band).map((x) => x.family))];
+    return { label: band, families: families.length, leads: families.filter((f) => isLead.has(f)).length };
+  });
+  const total = new Set(said.map((x) => x.family)).size;
+  const higher = groups.find((g) => g.label === HIGHER)!.families;
+  const take = total ? `${higher} of ${total} ${total === 1 ? "family" : "families"} asked about ${HIGHER}.` : "No family has named a grade in this period yet.";
+  return { groups: total ? groups : [], take };
 }
 
 export interface Group {

@@ -31,3 +31,11 @@ not a grade value; "Daycare" stays a grade for children who only come to daycare
 (`splitDaycare`): intake sets daycare on the lead; the sheet import keeps the grade (daycare by hand, its RPC has no
 daycare field). Migration 130 also cleans the stored grades by the mapping above. The board has a "With daycare" tag;
 the card shows "+ Daycare"; the edit form has "Also wants daycare".
+
+## Addendum, 1 Jan 2027: "Grade 6 and above"
+The Instagram form offers "Grades 6 and above" on purpose, to see how many families want it (Nimish). It is now a choice in
+the list, so staff can record it on a lead; the Admit form doesn't offer it and the server refuses it, as the school doesn't
+run those grades yet. Most ad families never become leads (ADR 0061), so Insights has **Grades families ask about**: each
+family once per group (Playgroup to K2, Grades 1 to 5, Grade 6 and above), from its leads' grades, or its ad form when no
+lead says one. It shows across all campuses only. A chat keeps the latest form, so a second form on the same number replaces
+the first in this count.

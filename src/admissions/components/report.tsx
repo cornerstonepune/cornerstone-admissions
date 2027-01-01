@@ -14,10 +14,10 @@ import { PageHead } from "@/admissions/components/page-head";
 import { StatusChip } from "@/admissions/components/parts";
 import { Bars, CARD, Columns, Funnel, Section, Skeleton, Tiles } from "@/admissions/components/charts";
 import { stuckAfterByStage, type AlertSetting } from "@/admissions/lib/pipeline";
-import { buildBreakdowns, buildReport, PERIODS, periodRange, type Group, type LeadRow, type Period, type RawReport } from "@/admissions/lib/report";
+import { buildBreakdowns, buildInterest, buildReport, PERIODS, periodRange, type AdRow, type Group, type LeadRow, type Period, type RawReport } from "@/admissions/lib/report";
 
 type Built = ReturnType<typeof buildReport> &
-  ReturnType<typeof buildBreakdowns> & { leads: number; lost: number; dormant: number; from: Date; to: Date; period: Period };
+  ReturnType<typeof buildBreakdowns> & { interest: ReturnType<typeof buildInterest> | null; leads: number; lost: number; dormant: number; from: Date; to: Date; period: Period };
 const pct = (x: number | null) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 
 /** The report. `embedded`: a section of the Insights page (ADR 0052), under its own heading with the period switch. */
@@ -41,17 +41,25 @@ export function ReportScreen({ embedded = false }: { embedded?: boolean } = {}) 
     // shortcut: one request, so PostgREST's row cap (1000 by default) bounds the leads of one period; page it past that.
     let rowsQuery = supabase
       .from("leads")
-      .select("created_at, admitted_at, imported_at, grade, campus_id")
+      .select("created_at, admitted_at, imported_at, grade, campus_id, contact_id")
       .eq("account_id", accountId)
       .or(`and(created_at.gte.${from},created_at.lt.${to}),and(admitted_at.gte.${from},admitted_at.lt.${to})`);
     if (campus) rowsQuery = rowsQuery.eq("campus_id", campus);
-    const [cur, prev, settings, rows] = await Promise.all([
+    // the ad forms of the period, most with no lead; their campus is only a guess, so they count only across all campuses
+    const adsQuery = supabase
+      .from("conversations")
+      .select("contact_id, grade:ad_enquiry->>grade")
+      .eq("account_id", accountId)
+      .gte("ad_enquiry->>at", from)
+      .lt("ad_enquiry->>at", to);
+    const [cur, prev, settings, rows, ads] = await Promise.all([
       call(r.from, r.to),
       call(r.prevFrom, r.prevTo),
       supabase.from("admissions_settings").select("id, kind, key, label, value").eq("account_id", accountId).in("kind", ["alert", "campus"]),
       rowsQuery,
+      adsQuery,
     ]);
-    if (cur.error || prev.error || settings.error || rows.error) return setFailed(true);
+    if (cur.error || prev.error || settings.error || rows.error || ads.error) return setFailed(true);
     const all = settings.data ?? [];
     const now = cur.data as RawReport;
     const campusRows = all.filter((s) => s.kind === "campus");
@@ -60,6 +68,12 @@ export function ReportScreen({ embedded = false }: { embedded?: boolean } = {}) 
     setData({
       ...buildReport(now, prev.data as RawReport, stuckAfter),
       ...buildBreakdowns((rows.data ?? []) as LeadRow[], campusRows, period, r.from, r.to),
+      interest: campus
+        ? null
+        : buildInterest(
+            (rows.data ?? []).filter((l) => Date.parse(l.created_at) >= r.from.getTime() && Date.parse(l.created_at) < r.to.getTime()),
+            (ads.data ?? []) as AdRow[],
+          ),
       leads: now.leads,
       lost: now.lost,
       dormant: now.dormant,
@@ -201,6 +215,23 @@ function Loaded({ r }: { r: Built }) {
         <Section title="By grade" meta="leads and admitted · most leads first" take={r.grades.take}>
           <GroupBars g={r.grades} rates={r.rates} empty="No leads in this period yet." />
         </Section>
+
+        {r.interest && (
+          <Section title="Grades families ask about" meta="every family, Instagram forms with no lead too" take={r.interest.take}>
+            <Bars
+              empty="No family has named a grade in this period yet."
+              legend="Grey: families · green: already a lead"
+              rows={r.interest.groups.map((g) => ({
+                key: g.label,
+                label: g.label,
+                n: g.families,
+                inner: g.leads,
+                value: g.families,
+                note: `${g.leads} already a lead`,
+              }))}
+            />
+          </Section>
+        )}
 
         <Section title="By campus" meta="leads and admitted" take={r.campuses.take}>
           <GroupBars g={r.campuses} rates={r.rates} empty="No leads in this period yet." />

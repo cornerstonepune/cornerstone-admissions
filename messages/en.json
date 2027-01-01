@@ -397,6 +397,8 @@
     },
     "composer": {
       "draftHint": "Tap the ✨ to draft a reply with AI — you can edit it before sending",
+      "neverWroteHint": "They haven't written to us yet. Call them, or send a template.",
+      "neverWrotePlaceholder": "Not written to us yet - call, or send a template",
       "sessionExpiredHint": "24-hour session expired. Use a template to re-engage.",
       "templates": "Templates",
       "readOnlyPlaceholder": "Read-only — viewers can browse but not reply",

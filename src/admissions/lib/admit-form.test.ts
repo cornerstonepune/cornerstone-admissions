@@ -87,3 +87,7 @@ describe("the Admit form", () => {
     expect("form" in daycare && consoleBody("l1", "s@x", daycare.form)).toMatchObject({ grade: null, daycare: true, campus: null });
   });
 });
+
+it("never admits a child to Grade 6 and above, which is only for counting interest", () => {
+  expect(parse({ grade: "Grade 6 and above" })).toEqual({ error: "Pick the grade the child joins." });
+});

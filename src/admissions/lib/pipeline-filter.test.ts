@@ -97,7 +97,7 @@ describe("filterOptions", () => {
   it("lists the campuses and sources present, once each (campuses in settings order); grades are the school's list, then any old word not on it (ADR 0053)", () => {
     expect(filterOptions(deals)).toEqual({
       campuses: ["Gurukul", "Neev"],
-      grades: ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 10"],
+      grades: ["Daycare", "PG", "Nursery", "K1", "K2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6 and above", "Grade 10"],
       sources: ["Walk-in", "Website"],
     });
   });

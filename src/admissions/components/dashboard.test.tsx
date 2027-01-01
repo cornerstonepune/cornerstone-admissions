@@ -46,6 +46,7 @@ const TODAY: Today = {
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T10:00:00Z") }); // "This year" is empty in early January
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -54,11 +55,12 @@ beforeEach(() => {
   db.tables = {
     leads: [
       { created_at: ago(2), imported_at: null, admitted_at: null, exited_at: null, campus_id: "neev", grade: "Nursery" },
-      { created_at: ago(4), imported_at: null, admitted_at: ago(1), exited_at: null, campus_id: "gurukul", grade: "Grade 2" },
+      { contact_id: "c2", created_at: ago(4), imported_at: null, admitted_at: ago(1), exited_at: null, campus_id: "gurukul", grade: "Grade 2" },
     ],
     visits: [{ id: "v1", lead_id: "l9", starts_at: ago(-1), status: "booked", campus: { label: "Neev" }, lead: { child_name: "Ira", grade: "Grade 2" } }],
     lead_activity: [{ assigned_to: "u1", done_at: ago(1) }],
     lead_stage_history: [],
+    conversations: [{ contact_id: "c9", grade: "Grades 6 and above." }],
     profiles: [{ user_id: "u1", full_name: "Lakshmi" }],
     admissions_settings: [
       { id: "neev", kind: "campus", label: "Neev" },
@@ -68,6 +70,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => TODAY })));
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
@@ -114,6 +117,7 @@ describe("ReportScreen", () => {
     for (const title of ["Funnel", "Trend", "By source", "By grade", "By campus", "Days per stage", "Why leads were lost"]) expect(text).toContain(title);
     expect(text).toContain("Referral converts 4.0× better than Instagram.");
     expect(text).toContain("Most leads: Grade 2 (1 of 2).");
+    expect(text).toContain("1 of 2 families asked about Grade 6 and above."); // an ad form with no lead, and the Grade 2 lead
   });
 });
 
